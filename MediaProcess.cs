@@ -144,4 +144,122 @@ internal static class MediaProcess
 
     private static bool IsSeparator(char character) => character is ' ' or '\t' or '\r' or '\n';
 
+    internal static Task<ProcessResult> RunAsync(
+        ProcessRequest request,
+        Action<string>? onStdout,
+        Action<string>? onStderr,
+        CancellationToken cancellationToken) =>
+        Task.Run(() => RunProcessAsync(request, onStdout, onStderr, cancellationToken), cancellationToken);
+
+    private static async Task<ProcessResult> RunProcessAsync(
+        ProcessRequest request,
+        Action<string>? onStdout,
+        Action<string>? onStderr,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var workingDirectory = string.IsNullOrWhiteSpace(request.WorkingDirectory)
+            ? Environment.CurrentDirectory
+            : Path.GetFullPath(request.WorkingDirectory);
+        if (!Directory.Exists(workingDirectory))
+        {
+            throw new DirectoryNotFoundException($"Working directory does not exist: {workingDirectory}");
+        }
+
+        var inputPath = ResolveFile(request.StandardInputFile, workingDirectory);
+        var outputPath = ResolveFile(request.StandardOutputFile, workingDirectory);
+        if (inputPath is not null && string.Equals(inputPath, outputPath, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("Choose a different file for standard output.");
+        }
+
+        await using var inputFile = inputPath is null ? null : new FileStream(
+            inputPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.Asynchronous);
+        await using var outputFile = outputPath is null ? null : new FileStream(
+            outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 65536, FileOptions.Asynchronous);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = request.Executable,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = Utf8,
+            StandardOutputEncoding = Utf8,
+            StandardErrorEncoding = Utf8
+        };
+        foreach (var argument in request.Arguments) startInfo.ArgumentList.Add(argument);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var process = new Process { StartInfo = startInfo };
+        if (!process.Start()) throw new InvalidOperationException($"Could not start {request.Executable}.");
+
+        using var cancelProcess = cancellationToken.Register(() => TryStop(process));
+        var stdin = process.StandardInput;
+        stdin.NewLine = "\n";
+        var interactiveInput = inputFile is null ? request.Input : null;
+        interactiveInput?.Attach(stdin);
+
+        try
+        {
+            // Drain both pipes so FFmpeg cannot block on a full buffer.
+            var stdout = MonitorPipeAsync(process, () => outputFile is null
+                ? ReadLinesAsync(process.StandardOutput, onStdout)
+                : process.StandardOutput.BaseStream.CopyToAsync(outputFile, cancellationToken));
+            var stderr = MonitorPipeAsync(process, () => ReadLinesAsync(process.StandardError, onStderr));
+            var input = MonitorPipeAsync(process, () => inputFile is not null
+                ? FeedInputAsync(stdin, inputFile, cancellationToken)
+                : CloseNoninteractiveInput(stdin, interactiveInput));
+
+            await Task.WhenAll(process.WaitForExitAsync(), stdout, stderr, input).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new ProcessResult(process.ExitCode);
+        }
+        finally
+        {
+            interactiveInput?.Detach(stdin);
+            TryStop(process);
+        }
+    }
+
+    private static string? ResolveFile(string? path, string workingDirectory) =>
+        string.IsNullOrWhiteSpace(path) ? null : Path.GetFullPath(path, workingDirectory);
+
+    private static async Task MonitorPipeAsync(Process process, Func<Task> work)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        catch
+        {
+            TryStop(process);
+            throw;
+        }
+    }
+
+    private static async Task ReadLinesAsync(StreamReader reader, Action<string>? onLine)
+    {
+        if (onLine is null)
+        {
+            await reader.BaseStream.CopyToAsync(Stream.Null).ConfigureAwait(false);
+            return;
+        }
+
+        while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line) onLine(line);
+    }
+
+    private static void TryStop(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+        }
+    }
 }
