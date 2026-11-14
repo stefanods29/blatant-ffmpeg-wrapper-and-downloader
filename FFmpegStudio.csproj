@@ -12,5 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Studio.ico" />
+    <Resource Include="StudioLogo.png" />
   </ItemGroup>
 </Project>
