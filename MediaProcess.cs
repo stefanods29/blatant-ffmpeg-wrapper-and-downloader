@@ -51,4 +51,97 @@ internal static class MediaProcess
 
     private static string? ExistingFile(string path) => File.Exists(path) ? Path.GetFullPath(path) : null;
 
+    internal static string DisplayCommand(string executable, IEnumerable<string> args) =>
+        string.Join(' ', args.Prepend(executable).Select(QuoteArgument));
+
+    private static string QuoteArgument(string argument)
+    {
+        if (argument.Length > 0 && !argument.Any(character => IsSeparator(character) || character == '"'))
+        {
+            return argument;
+        }
+
+        var result = new StringBuilder().Append('"');
+        var slashes = 0;
+        foreach (var character in argument)
+        {
+            if (character == '\\')
+            {
+                slashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                result.Append('\\', slashes * 2 + 1);
+            }
+            else
+            {
+                result.Append('\\', slashes);
+            }
+
+            result.Append(character);
+            slashes = 0;
+        }
+
+        return result.Append('\\', slashes * 2).Append('"').ToString();
+    }
+
+    internal static IReadOnlyList<string> ParseArguments(string text)
+    {
+        var arguments = new List<string>();
+        var index = 0;
+        while (index < text.Length)
+        {
+            if (IsSeparator(text[index]))
+            {
+                index++;
+                continue;
+            }
+
+            var argument = new StringBuilder();
+            var quoted = false;
+            while (index < text.Length && (quoted || !IsSeparator(text[index])))
+            {
+                var start = index;
+                while (index < text.Length && text[index] == '\\') index++;
+                var slashes = index - start;
+
+                if (index == text.Length || text[index] != '"')
+                {
+                    argument.Append('\\', slashes);
+                    if (index < text.Length && (quoted || !IsSeparator(text[index])))
+                    {
+                        argument.Append(text[index++]);
+                    }
+
+                    continue;
+                }
+
+                argument.Append('\\', slashes / 2);
+                index++;
+                if (slashes % 2 != 0)
+                {
+                    argument.Append('"');
+                }
+                else if (quoted && index < text.Length && text[index] == '"')
+                {
+                    argument.Append('"');
+                    index++;
+                }
+                else
+                {
+                    quoted = !quoted;
+                }
+            }
+
+            if (quoted) throw new FormatException("An argument has an unclosed double quote.");
+            arguments.Add(argument.ToString());
+        }
+
+        return arguments;
+    }
+
+    private static bool IsSeparator(char character) => character is ' ' or '\t' or '\r' or '\n';
+
 }
