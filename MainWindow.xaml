@@ -6,6 +6,63 @@
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{DynamicResource InterfaceFont}" FontSize="{DynamicResource BodySize}" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
+        <SolidColorBrush x:Key="CanvasBrush" Color="#11161B" />
+        <SolidColorBrush x:Key="RailBrush" Color="#171D23" />
+        <SolidColorBrush x:Key="PanelBrush" Color="#1A2229" />
+        <SolidColorBrush x:Key="FieldBrush" Color="#12191F" />
+        <SolidColorBrush x:Key="LineBrush" Color="#647989" />
+        <SolidColorBrush x:Key="DividerBrush" Color="#27333D" />
+        <SolidColorBrush x:Key="TextBrush" Color="#EEF3F6" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#A8B7C2" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#77E7BE" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#9AF3D4" />
+        <SolidColorBrush x:Key="AccentTextBrush" Color="#10261F" />
+        <SolidColorBrush x:Key="ActiveBrush" Color="#243831" />
+        <SolidColorBrush x:Key="HoverBrush" Color="#26333D" />
+        <SolidColorBrush x:Key="HoverBorderBrush" Color="#9CB0BE" />
+        <SolidColorBrush x:Key="SelectionBorderBrush" Color="#4E7969" />
+        <SolidColorBrush x:Key="FocusOnAccentBrush" Color="#142C24" />
+        <SolidColorBrush x:Key="ScrollThumbBrush" Color="#657E8D" />
+        <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#92AAB7" />
+        <SolidColorBrush x:Key="ConsoleTextBrush" Color="#C5D3DA" />
+
+        <Style x:Key="FocusOutline" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="{DynamicResource UiRadius}" Margin="-3" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="{DynamicResource SmallSize}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="{DynamicResource CaptionLineHeight}" />
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource SmallSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,7" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource SectionSize}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,16" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource UiRadius}" />
+            <Setter Property="Padding" Value="{DynamicResource PanelPadding}" />
+        </Style>
+
     </Window.Resources>
 
     <DockPanel>
