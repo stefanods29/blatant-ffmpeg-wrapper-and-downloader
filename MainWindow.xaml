@@ -489,6 +489,59 @@
             </DockPanel>
 
             <Grid x:Name="Workspaces" Grid.Row="1">
+                <Border x:Name="ConvertPage" Margin="26,0,26,8" BorderBrush="{DynamicResource DividerBrush}" Background="{DynamicResource PanelBrush}"
+                        BorderThickness="1" CornerRadius="{DynamicResource UiRadius}">
+                    <Grid x:Name="ConvertLayoutGrid">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition x:Name="ConvertAccessoryRow" Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ConvertFirstColumn" Width="3*" />
+                            <ColumnDefinition x:Name="ConvertSecondColumn" Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <ScrollViewer x:Name="ConvertForm" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="{DynamicResource PanelPadding}">
+                                <TextBlock Text="Input file" Style="{StaticResource FieldLabel}" />
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ConvertInput" AutomationProperties.Name="Input file" />
+                                    <Button x:Name="BrowseConvertInput" Grid.Column="1" Content="Choose files…" Margin="7,0,0,0" AutomationProperties.Name="Choose files" />
+                                </Grid>
+                                <Grid Margin="0,0,0,13">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Output type" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox x:Name="ConvertKindBox" AutomationProperties.Name="Output type" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Output format" Style="{StaticResource FieldLabel}" />
+                                        <ComboBox x:Name="ConvertPreset" AutomationProperties.Name="Output format" />
+                                        <TextBlock x:Name="ConvertFormatHint" Style="{StaticResource Caption}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Save as" Style="{StaticResource FieldLabel}" />
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="ConvertOutput" AutomationProperties.Name="Save as" />
+                                    <Button x:Name="BrowseConvertOutput" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for output file" />
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
             </Grid>
 
         </Grid>
