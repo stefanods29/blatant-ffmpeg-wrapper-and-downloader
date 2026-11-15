@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         InitializeFormatChoices();
         BindButtons();
         BindFormatChoices();
+        UpdateConvertPreview();
     }
 
     private void BindButtons()
@@ -43,6 +44,13 @@ public partial class MainWindow : Window
         BrowseConvertInput.Click += (_, _) => ChooseConvertFiles();
         BrowseConvertOutput.Click += (_, _) => ChooseOutput(ConvertOutput,
             (ConvertPreset.SelectedItem as MediaProfile)?.Extension, allowOverwrite: ConvertOverwrite.IsChecked == true);
+        foreach (TextBox field in new[] { ConvertOutput, ConvertStart, ConvertDuration, ConvertVideoFilter, ConvertExtra })
+        {
+            field.TextChanged += (_, _) => UpdateConvertPreview();
+        }
+        ConvertOverwrite.Checked += (_, _) => UpdateConvertPreview();
+        ConvertOverwrite.Unchecked += (_, _) => UpdateConvertPreview();
+        ConvertCopy.Click += (_, _) => CopyText(ConvertPreview.Text);
     }
 
     private void ShowPage(FrameworkElement page)
@@ -76,6 +84,73 @@ public partial class MainWindow : Window
             }
             catch (ArgumentException) { }
         }
+        UpdateConvertPreview();
+    }
+
+    private void UpdateConvertPreview()
+    {
+        if (ConvertPreset.SelectedItem is not MediaProfile) return;
+        try
+        {
+            ConvertPreview.Text = MediaProcess.DisplayCommand("ffmpeg", BuildConversion(requireFiles: false).Arguments);
+        }
+        catch (FormatException ex) { ConvertPreview.Text = ex.Message; }
+    }
+
+    private (string Input, string Output, List<string> Arguments) BuildConversion(bool requireFiles)
+    {
+        var profile = (MediaProfile)ConvertPreset.SelectedItem;
+        var input = ConvertInput.Text.Trim();
+        var output = ConvertOutput.Text.Trim();
+        if (requireFiles)
+        {
+            input = RequireFile(input, "Choose a readable input file.");
+            if (output.Length == 0) throw new InvalidOperationException("Choose an output file.");
+            output = Path.GetFullPath(output);
+            if (profile.Extension.Length > 0)
+            {
+                if (!Path.HasExtension(output)) output = Path.ChangeExtension(output, profile.Extension);
+                else if (!MatchesExtension(output, profile.Extension))
+                    throw new InvalidOperationException($"Use .{profile.Extension} for this format, or choose Custom format.");
+            }
+            if (!Directory.Exists(Path.GetDirectoryName(output))) throw new DirectoryNotFoundException("The output folder does not exist.");
+            if (string.Equals(input, output, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Choose a different path for the output file.");
+            if (ConvertOverwrite.IsChecked != true && File.Exists(output))
+                throw new IOException("The output file already exists. Choose a new name or enable overwrite.");
+        }
+        else
+        {
+            if (input.Length == 0) input = "input.mp4";
+            if (output.Length == 0) output = "output." + (profile.Extension.Length == 0 ? "ext" : profile.Extension);
+        }
+
+        List<string> args = ["-hide_banner", ConvertOverwrite.IsChecked == true ? "-y" : "-n"];
+        AddOption(args, "-ss", ConvertStart.Text);
+        args.AddRange(["-i", input]);
+        AddOption(args, "-t", ConvertDuration.Text);
+        string videoFilter = ConvertKindBox.SelectedItem is DownloadKind.Audio ? "" : ConvertVideoFilter.Text;
+        args.AddRange(profile.OutputOptions(videoFilter));
+        if (MediaProfiles.IsCustom(profile))
+        {
+            if (ConvertKindBox.SelectedItem is DownloadKind.Audio) args.Add("-vn");
+            if (ConvertKindBox.SelectedItem is DownloadKind.Image) args.AddRange(["-an", "-frames:v", "1"]);
+        }
+        args.AddRange(MediaProcess.ParseArguments(ConvertExtra.Text));
+        args.Add(output);
+        return (input, output, args);
+    }
+
+    private static void AddOption(List<string> args, string option, string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value)) args.AddRange([option, value.Trim()]);
+    }
+
+    private void CopyText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try { Clipboard.SetText(text); }
+        catch (ExternalException) { ReportError("Could not open the clipboard. Try copying again."); }
     }
 
     private static string RequireFile(string path, string message) =>

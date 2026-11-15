@@ -537,8 +537,51 @@
                                     <TextBox x:Name="ConvertOutput" AutomationProperties.Name="Save as" />
                                     <Button x:Name="BrowseConvertOutput" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for output file" />
                                 </Grid>
+                                <Expander Header="More options">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,13">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Start time" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="ConvertStart" AutomationProperties.Name="Start time" ToolTip="Optional. Enter seconds or hh:mm:ss." />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Duration" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="ConvertDuration" AutomationProperties.Name="Duration" ToolTip="Optional. Enter seconds or hh:mm:ss." />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Video filters" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="ConvertVideoFilter" AutomationProperties.Name="Video filters" ToolTip="A filter chain such as scale=1280:-2 or fps=30." Margin="0,0,0,12" />
+                                        <TextBlock Text="Additional output arguments" Style="{StaticResource FieldLabel}" />
+                                        <TextBox x:Name="ConvertExtra" AutomationProperties.Name="Additional output arguments" ToolTip="Arguments are inserted before the output file." Margin="0,0,0,12" />
+                                        <CheckBox x:Name="ConvertOverwrite" Content="Overwrite existing output" Margin="0,0,0,11" />
+                                        <Button x:Name="ConvertShowCommand" Content="Show command preview" Style="{StaticResource QuietButton}" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </ScrollViewer>
+                        <Border x:Name="ConvertCommandPane" Grid.Column="1" Padding="{DynamicResource PreviewPadding}" Background="{DynamicResource RailBrush}"
+                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="ConvertPreviewTitle" Text="Command preview" Style="{StaticResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBox x:Name="ConvertPreview" Grid.Row="1" Style="{StaticResource CodeField}" IsReadOnly="True"
+                                         AutomationProperties.Name="Generated FFmpeg command" Foreground="{DynamicResource AccentBrush}"
+                                         TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" />
+                                <WrapPanel x:Name="ConvertPreviewActions" Grid.Row="2" Margin="-5,7,0,12">
+                                    <Button x:Name="ConvertCopy" Content="Copy" Style="{StaticResource QuietButton}" AutomationProperties.Name="Copy generated command" />
+                                </WrapPanel>
+                            </Grid>
+                        </Border>
                     </Grid>
                 </Border>
 
