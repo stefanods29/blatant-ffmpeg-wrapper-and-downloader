@@ -14,6 +14,38 @@ internal sealed record ProcessRequest(
 
 internal sealed record ProcessResult(int ExitCode);
 
+internal sealed class ProcessInput
+{
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private StreamWriter? _writer;
+
+    internal void Attach(StreamWriter writer) => Volatile.Write(ref _writer, writer);
+
+    internal void Detach(StreamWriter writer) => Interlocked.CompareExchange(ref _writer, null, writer);
+
+    internal async Task<bool> SendAsync(string text)
+    {
+        await _writeLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var writer = Volatile.Read(ref _writer);
+            if (writer is null) return false;
+
+            await writer.WriteLineAsync(text).ConfigureAwait(false);
+            await writer.FlushAsync().ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+            return false;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+}
+
 internal static class MediaProcess
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(false);
@@ -250,6 +282,40 @@ internal static class MediaProcess
         }
 
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line) onLine(line);
+    }
+
+    private static async Task FeedInputAsync(StreamWriter stdin, Stream input, CancellationToken cancellationToken)
+    {
+        const int brokenPipe = 109;
+        const int noData = 232;
+        const int pipeNotConnected = 233;
+        var buffer = new byte[65536];
+        try
+        {
+            int count;
+            while ((count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                try
+                {
+                    await stdin.BaseStream.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+                }
+                catch (IOException exception) when ((exception.HResult & 0xFFFF) is brokenPipe or noData or pipeNotConnected)
+                {
+                    // The child can exit before reading all of stdin.
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            stdin.Close();
+        }
+    }
+
+    private static Task CloseNoninteractiveInput(StreamWriter stdin, ProcessInput? interactiveInput)
+    {
+        if (interactiveInput is null) stdin.Close();
+        return Task.CompletedTask;
     }
 
     private static void TryStop(Process process)
