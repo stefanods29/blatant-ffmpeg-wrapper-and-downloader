@@ -485,6 +485,8 @@
                                AutomationProperties.HeadingLevel="Level1" />
                     <TextBlock x:Name="PageDescription" Text="Choose a file and the format you want to save."
                                Style="{StaticResource Caption}" FontSize="{DynamicResource BodySize}" Margin="0,5,0,0" />
+                    <TextBlock x:Name="HeaderJobStatus" Style="{StaticResource Caption}" Visibility="Collapsed" Margin="0,5,0,0"
+                               AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
             </DockPanel>
 
@@ -618,6 +620,15 @@
                 </Grid>
             </Border>
 
+            <Border x:Name="StatusDock" Grid.Row="4" MinHeight="34" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource RailBrush}">
+                <DockPanel LastChildFill="True" Margin="26,0">
+                    <ProgressBar x:Name="JobProgress" DockPanel.Dock="Right" Width="148" Height="5" Foreground="{DynamicResource AccentBrush}"
+                                 Background="{DynamicResource DividerBrush}" BorderThickness="0" VerticalAlignment="Center"
+                                 AutomationProperties.Name="Current job progress" />
+                    <TextBlock x:Name="JobStatus" Text="Ready" Style="{StaticResource Caption}" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
+            </Border>
         </Grid>
         </DockPanel>
         </Grid>

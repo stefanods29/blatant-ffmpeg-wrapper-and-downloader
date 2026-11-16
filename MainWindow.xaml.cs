@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         BindButtons();
         BindFormatChoices();
         UpdateConvertPreview();
+        SetJobStatus("Ready");
     }
 
     private void BindButtons()
@@ -195,6 +196,21 @@ public partial class MainWindow : Window
         SetJobStatus(message);
         WriteLog($"Error: {message}");
         FlushLog();
+    }
+
+    private void SetJobStatus(string text)
+    {
+        JobStatus.Text = text;
+        HeaderJobStatus.Text = text;
+        UpdateHeaderJobControls();
+        AnnounceStatus(appearance.ShowStatusBar ? JobStatus : HeaderJobStatus);
+    }
+
+    private static void AnnounceStatus(TextBlock status)
+    {
+        if (AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+            UIElementAutomationPeer.CreatePeerForElement(status)
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void CopyText(string text)
