@@ -480,6 +480,8 @@
             </Grid.RowDefinitions>
 
             <DockPanel x:Name="WorkspaceHeader" Grid.Row="0" Margin="26,21,26,18">
+                <Button x:Name="HeaderStopButton" DockPanel.Dock="Right" Content="Stop" Visibility="Collapsed"
+                        AutomationProperties.Name="Stop current job while activity is hidden" VerticalAlignment="Top" Margin="12,0,0,0" />
                 <StackPanel>
                     <TextBlock x:Name="PageTitle" Text="Convert" FontSize="{DynamicResource TitleSize}" FontWeight="SemiBold"
                                AutomationProperties.HeadingLevel="Level1" />
@@ -608,6 +610,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <DockPanel LastChildFill="True" Margin="26,0,23,0">
+                        <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Stop" IsEnabled="False" Margin="3,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Stop current job" />
                         <Button x:Name="ClearLogButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Clear" VerticalAlignment="Center" AutomationProperties.Name="Clear activity log" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="M 0,7 L 4,7 L 6,2 L 9,11 L 11,7 L 15,7" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.35" Height="13" Width="16" Margin="0,0,8,0" />

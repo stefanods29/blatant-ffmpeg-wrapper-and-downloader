@@ -22,12 +22,19 @@ public partial class MainWindow : Window
     private readonly object logLock = new();
     private readonly StringBuilder pendingLog = new();
     private readonly DispatcherTimer logTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private CancellationTokenSource? job;
+    private ProcessInput? processInput;
+    private bool gracefulStop;
+    private bool stopping;
+    private bool closeAfterJob;
     private string suggestedOutput = "";
     private (Button Button, FrameworkElement Page, string Title, string Description)[] pages = [];
 
+    private bool CanRunToolJob => job is null;
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnClosing;
         Closed += (_, _) =>
         {
             logTimer.Stop();
@@ -47,6 +54,7 @@ public partial class MainWindow : Window
         BindButtons();
         BindFormatChoices();
         UpdateConvertPreview();
+        SetBusy(false);
         SetJobStatus("Ready");
     }
 
@@ -57,6 +65,9 @@ public partial class MainWindow : Window
             lock (logLock) pendingLog.Clear();
             ActivityLog.Clear();
         };
+        StopButton.Click += (_, _) => StopJob();
+        HeaderStopButton.Click += (_, _) => StopJob();
+
         BrowseConvertInput.Click += (_, _) => ChooseConvertFiles();
         BrowseConvertOutput.Click += (_, _) => ChooseOutput(ConvertOutput,
             (ConvertPreset.SelectedItem as MediaProfile)?.Extension, allowOverwrite: ConvertOverwrite.IsChecked == true);
@@ -162,6 +173,91 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(value)) args.AddRange([option, value.Trim()]);
     }
 
+    private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
+    {
+        if (!CanRunToolJob) return;
+        using var current = new CancellationTokenSource();
+        job = current;
+        jobCompletion = null;
+        stopping = false;
+        gracefulStop = false;
+        JobProgress.Value = 0;
+        JobProgress.IsIndeterminate = true;
+        SetJobStatus(label);
+        SetBusy(true);
+        try
+        {
+            await work(current.Token);
+            SetJobStatus(stopping ? "Stopped" : jobCompletion ?? "Completed");
+            JobProgress.Value = stopping ? 0 : 100;
+            if (stopping) WriteLog("Job stopped.");
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested)
+        {
+            SetJobStatus("Stopped");
+            JobProgress.Value = 0;
+            WriteLog("Job stopped.");
+        }
+        catch (Exception ex)
+        {
+            ReportError(ex.Message);
+            JobProgress.Value = 0;
+        }
+        finally
+        {
+            JobProgress.IsIndeterminate = false;
+            processInput = null;
+            job = null;
+            SetBusy(false);
+            FlushLog();
+            if (closeAfterJob) Close();
+        }
+    }
+
+    private void SetBusy(bool active)
+    {
+        StopButton.IsEnabled = active;
+        UpdateToolActions();
+        UpdateHeaderJobControls();
+        CommandSend.IsEnabled = false;
+    }
+
+    private void UpdateToolActions()
+    {
+        CommandRun.IsEnabled = CanRunToolJob;
+        InspectRun.IsEnabled = CanRunToolJob;
+        ReferenceRun.IsEnabled = CanRunToolJob;
+        UpdateConvertAction();
+        UpdateDownloadAction();
+    }
+
+    private async void StopJob()
+    {
+        if (job is not { } current || stopping) return;
+        stopping = true;
+        SetJobStatus("Stopping…");
+        StopButton.IsEnabled = false;
+        UpdateHeaderJobControls();
+        CommandSend.IsEnabled = false;
+        if (gracefulStop && processInput is { } input)
+        {
+            current.CancelAfter(TimeSpan.FromSeconds(2));
+            if (await input.SendAsync("q")) return;
+        }
+        if (job == current) current.Cancel();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (job is null)
+        {
+            return;
+        }
+        e.Cancel = true;
+        closeAfterJob = true;
+        StopJob();
+    }
+
     private void LogCommand(ProcessRequest request) => WriteLog($"> {MediaProcess.DisplayCommand(request.Executable, request.Arguments)}");
 
     private void WriteLog(string line)
@@ -222,6 +318,11 @@ public partial class MainWindow : Window
 
     private static string RequireFile(string path, string message) =>
         File.Exists(path) ? Path.GetFullPath(path) : throw new FileNotFoundException(message);
+
+    private static void EnsureSuccess(ProcessResult result, string tool)
+    {
+        if (result.ExitCode != 0) throw new InvalidOperationException($"{tool} exited with code {result.ExitCode}. See Activity for details.");
+    }
 
     private void ChooseFile(TextBox target, string title = "Choose media")
     {
