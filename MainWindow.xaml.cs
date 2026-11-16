@@ -18,12 +18,22 @@ namespace FFmpegStudio;
 
 public partial class MainWindow : Window
 {
+    private const int LogLimit = 70_000;
+    private readonly object logLock = new();
+    private readonly StringBuilder pendingLog = new();
+    private readonly DispatcherTimer logTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private string suggestedOutput = "";
     private (Button Button, FrameworkElement Page, string Title, string Description)[] pages = [];
 
     public MainWindow()
     {
         InitializeComponent();
+        Closed += (_, _) =>
+        {
+            logTimer.Stop();
+        };
+        logTimer.Tick += (_, _) => FlushLog();
+        logTimer.Start();
         pages =
         [
             (ConvertNav, ConvertPage, "Convert", "Choose or drop files, then pick the formats you want to save."),
@@ -41,6 +51,11 @@ public partial class MainWindow : Window
 
     private void BindButtons()
     {
+        ClearLogButton.Click += (_, _) =>
+        {
+            lock (logLock) pendingLog.Clear();
+            ActivityLog.Clear();
+        };
         BrowseConvertInput.Click += (_, _) => ChooseConvertFiles();
         BrowseConvertOutput.Click += (_, _) => ChooseOutput(ConvertOutput,
             (ConvertPreset.SelectedItem as MediaProfile)?.Extension, allowOverwrite: ConvertOverwrite.IsChecked == true);
@@ -144,6 +159,42 @@ public partial class MainWindow : Window
     private static void AddOption(List<string> args, string option, string value)
     {
         if (!string.IsNullOrWhiteSpace(value)) args.AddRange([option, value.Trim()]);
+    }
+
+    private void LogCommand(ProcessRequest request) => WriteLog($"> {MediaProcess.DisplayCommand(request.Executable, request.Arguments)}");
+
+    private void WriteLog(string line)
+    {
+        lock (logLock)
+        {
+            pendingLog.AppendLine(line);
+            if (pendingLog.Length > LogLimit) pendingLog.Remove(0, pendingLog.Length - LogLimit);
+        }
+    }
+
+    private void FlushLog()
+    {
+        string text;
+        lock (logLock)
+        {
+            if (pendingLog.Length == 0) return;
+            text = pendingLog.ToString();
+            pendingLog.Clear();
+        }
+        if (ActivityLog.Text.Length + text.Length > LogLimit)
+        {
+            string combined = ActivityLog.Text + text;
+            ActivityLog.Text = combined[^LogLimit..];
+        }
+        else ActivityLog.AppendText(text);
+        if (appearance.AutoScroll) ActivityLog.ScrollToEnd();
+    }
+
+    private void ReportError(string message)
+    {
+        SetJobStatus(message);
+        WriteLog($"Error: {message}");
+        FlushLog();
     }
 
     private void CopyText(string text)
