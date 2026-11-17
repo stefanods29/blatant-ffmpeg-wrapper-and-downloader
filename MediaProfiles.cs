@@ -31,6 +31,51 @@ internal static class MediaProfiles
         "scale=768:576:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1," +
         "pad=768:576:(ow-iw)/2:(oh-ih)/2,scale=720:576,setsar=16/15";
 
+    private static readonly MediaProfile[] VideoFormats =
+    [
+        Video("MP4 · H.264", "mp4", "mp4", "libx264", "aac",
+            ["-pix_fmt", "yuv420p", "-movflags", "+faststart"], PadEvenDimensions),
+        Video("MKV · H.264", "mkv", "matroska", "libx264", "aac", ["-pix_fmt", "yuv420p"], PadEvenDimensions),
+        Video("WebM · VP9", "webm", "webm", "libvpx-vp9", "libopus", ["-crf", "31", "-b:v", "0"]),
+        Video("MOV · H.264", "mov", "mov", "libx264", "aac", ["-pix_fmt", "yuv420p"], PadEvenDimensions),
+        Video("AVI · MPEG-4", "avi", "avi", "mpeg4", "libmp3lame", ["-q:v", "4"]),
+        Animation("Animated GIF", "gif", "gif", "gif"),
+        Video("MP4 · HEVC", "mp4", "mp4", "libx265", "aac",
+            ["-pix_fmt", "yuv420p", "-preset", "fast", "-tag:v", "hvc1", "-movflags", "+faststart"], PadEvenDimensions),
+        Video("MP4 · AV1", "mp4", "mp4", "libaom-av1", "aac",
+            ["-pix_fmt", "yuv420p", "-cpu-used", "6", "-crf", "33", "-b:v", "0", "-movflags", "+faststart"]),
+        Video("MOV · ProRes", "mov", "mov", "prores", "pcm_s16le",
+            ["-pix_fmt", "yuv422p10le", "-profile:v", "2"], PadEvenDimensions),
+        Video("MKV · FFV1", "mkv", "matroska", "ffv1", "flac", ["-level", "3"]),
+        Video("WebM · VP8", "webm", "webm", "libvpx", "libvorbis", ["-crf", "15", "-b:v", "1M"]),
+        Video("M4V", "m4v", "ipod", "libx264", "aac", ["-pix_fmt", "yuv420p", "-movflags", "+faststart"], PadEvenDimensions),
+        Video("WMV", "wmv", "asf", "wmv2", "wmav2",
+            ["-pix_fmt", "yuv420p", "-q:v", "4", "-ar", "44100", "-ac", "2"], PadEvenDimensions),
+        Video("MPEG", "mpg", "mpeg", "mpeg1video", "mp2",
+            ["-pix_fmt", "yuv420p", "-r", "25", "-q:v", "4", "-ar", "44100", "-ac", "2"], PadEvenDimensions),
+        Video("MPEG-TS", "ts", "mpegts", "libx264", "aac", ["-pix_fmt", "yuv420p"], PadEvenDimensions),
+        Video("M2TS", "m2ts", "mpegts", "libx264", "ac3",
+            ["-pix_fmt", "yuv420p", "-ar", "48000", "-mpegts_m2ts_mode", "1"], PadEvenDimensions),
+        Video("FLV", "flv", "flv", "flv", "libmp3lame",
+            ["-pix_fmt", "yuv420p", "-q:v", "4", "-ar", "44100", "-ac", "2"], PadEvenDimensions),
+        Video("F4V", "f4v", "f4v", "libx264", "aac", ["-pix_fmt", "yuv420p", "-movflags", "+faststart"], PadEvenDimensions),
+        // The bundled Theora decoder handles all-intra output reliably.
+        Video("Ogg Video", "ogv", "ogv", "libtheora", "libvorbis",
+            ["-pix_fmt", "yuv420p", "-g", "1", "-q:v", "5"], PadEvenDimensions),
+        Video("3GP", "3gp", "3gp", "mpeg4", "aac", ["-pix_fmt", "yuv420p", "-q:v", "4", "-ac", "2"], MobileDimensions),
+        Video("3G2", "3g2", "3g2", "mpeg4", "aac", ["-pix_fmt", "yuv420p", "-q:v", "4", "-ac", "2"], MobileDimensions),
+        Video("VOB", "vob", "vob", "mpeg2video", "ac3",
+            ["-pix_fmt", "yuv420p", "-r", "25", "-q:v", "4", "-ar", "48000"], PadEvenDimensions),
+        Video("MXF", "mxf", "mxf", "mpeg2video", "pcm_s16le",
+            ["-pix_fmt", "yuv422p", "-r", "25", "-b:v", "25M", "-ar", "48000"], PadEvenDimensions),
+        Video("ASF", "asf", "asf", "wmv2", "wmav2",
+            ["-pix_fmt", "yuv420p", "-q:v", "4", "-ar", "44100", "-ac", "2"], PadEvenDimensions),
+        Video("DV · PAL", "dv", "dv", "dvvideo", "pcm_s16le",
+            ["-pix_fmt", "yuv420p", "-r", "25", "-ar", "48000", "-ac", "2", "-af", "apad", "-shortest"], PalDvDimensions),
+        Animation("Animated WebP", "webp", "webp", "libwebp_anim", ["-loop", "0"]),
+        Animation("Animated PNG", "apng", "apng", "apng", ["-plays", "0"]),
+    ];
+
     private static readonly MediaProfile Remux =
         new("Remux · copy streams to MKV", "mkv", ["-map", "0", "-c", "copy"], Muxer: "matroska");
     private static readonly MediaProfile Original = new("Keep downloaded format", "", []);
