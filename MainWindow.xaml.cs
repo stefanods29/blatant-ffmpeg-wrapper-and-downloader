@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         pages =
         [
             (ConvertNav, ConvertPage, "Convert", "Choose or drop files, then pick the formats you want to save."),
+            (DownloadNav, DownloadPage, "Download", "Paste links and choose how to save them."),
         ];
         foreach (var entry in pages)
         {
@@ -54,6 +55,9 @@ public partial class MainWindow : Window
         }
 
         InitializeFormatChoices();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var downloads = Path.Combine(home, "Downloads");
+        DownloadFolder.Text = Directory.Exists(downloads) ? downloads : home;
         BindButtons();
         BindFormatChoices();
         LoadSettings();
@@ -87,6 +91,9 @@ public partial class MainWindow : Window
             else await RunJobAsync("Converting media", ConvertAsync);
         };
         ConvertCopy.Click += (_, _) => CopyText(ConvertPreview.Text);
+        BrowseDownloadFolder.Click += (_, _) => ChooseFolder(DownloadFolder);
+        DownloadRun.Click += async (_, _) => await StartDownloadAsync();
+
     }
 
     private void ShowPage(FrameworkElement page)
@@ -255,6 +262,20 @@ public partial class MainWindow : Window
             total = total * 60 + component;
         }
         return total;
+    }
+
+    private void UpdateDownloadFormats()
+    {
+        if (DownloadKindBox.SelectedItem is not DownloadKind kind) return;
+        var current = DownloadPreset.SelectedItem as MediaProfile;
+        var choices = AvailableProfiles(MediaProfiles.ForDownload(kind));
+        updatingFormatChoices = true;
+        try
+        {
+            DownloadPreset.ItemsSource = choices;
+            DownloadPreset.SelectedItem = current is not null && choices.Contains(current) ? current : choices[0];
+        }
+        finally { updatingFormatChoices = false; }
     }
 
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
@@ -440,6 +461,18 @@ public partial class MainWindow : Window
         }
         if (!string.IsNullOrWhiteSpace(target.Text)) dialog.FileName = target.Text;
         if (dialog.ShowDialog(this) == true) target.Text = dialog.FileName;
+    }
+
+    private void ChooseFolder(TextBox target)
+    {
+        if (PickFolder(target.Text, GetWindow(target)) is { } folder) target.Text = folder;
+    }
+
+    private string? PickFolder(string? currentFolder, Window? owner)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose folder" };
+        if (Directory.Exists(currentFolder)) dialog.InitialDirectory = currentFolder;
+        return dialog.ShowDialog(owner ?? this) == true ? dialog.FolderName : null;
     }
 
     private void LoadSettings()
