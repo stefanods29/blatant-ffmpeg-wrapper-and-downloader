@@ -647,6 +647,26 @@
                                     <TextBox x:Name="DownloadFolder" AutomationProperties.Name="Save to folder" />
                                     <Button x:Name="BrowseDownloadFolder" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for download folder" />
                                 </Grid>
+                                <Expander x:Name="DownloadCustomExpander" Header="Custom format options" Visibility="Collapsed">
+                                    <StackPanel>
+                                        <TextBlock Text="Choose Custom in Output format to use these options." Style="{StaticResource Caption}" Margin="0,0,0,10" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="3*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="File extension" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="DownloadCustomExtension" AutomationProperties.Name="Custom file extension" ToolTip="An extension such as mpg or tiff." />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="FFmpeg output arguments" Style="{StaticResource FieldLabel}" />
+                                                <TextBox x:Name="DownloadCustomOptions" AutomationProperties.Name="Custom FFmpeg output arguments" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </ScrollViewer>
                         <Border Grid.Row="1" Background="{DynamicResource RailBrush}">

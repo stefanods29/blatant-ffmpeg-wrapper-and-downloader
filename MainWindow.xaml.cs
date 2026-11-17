@@ -276,6 +276,16 @@ public partial class MainWindow : Window
             DownloadPreset.SelectedItem = current is not null && choices.Contains(current) ? current : choices[0];
         }
         finally { updatingFormatChoices = false; }
+        UpdateDownloadCustomFields();
+    }
+
+    private void UpdateDownloadCustomFields()
+    {
+        bool custom = DownloadPreset.SelectedItem is MediaProfile profile && MediaProfiles.IsCustom(profile);
+        DownloadCustomExpander.Visibility = VisibleWhen(custom);
+        DownloadCustomExpander.IsExpanded = custom;
+        DownloadCustomExtension.IsEnabled = custom;
+        DownloadCustomOptions.IsEnabled = custom;
     }
 
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
