@@ -589,6 +589,9 @@
                                 <WrapPanel x:Name="ConvertPreviewActions" Grid.Row="2" Margin="-5,7,0,12">
                                     <Button x:Name="ConvertCopy" Content="Copy" Style="{StaticResource QuietButton}" AutomationProperties.Name="Copy generated command" />
                                 </WrapPanel>
+                                <Grid x:Name="ConvertRunHost" Grid.Row="3">
+                                    <Button x:Name="ConvertRun" Content="Convert" Style="{StaticResource PrimaryButton}" AutomationProperties.Name="Convert file" />
+                                </Grid>
                             </Grid>
                         </Border>
                     </Grid>

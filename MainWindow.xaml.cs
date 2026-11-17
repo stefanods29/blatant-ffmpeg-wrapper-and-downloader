@@ -81,6 +81,11 @@ public partial class MainWindow : Window
         }
         ConvertOverwrite.Checked += (_, _) => UpdateConvertPreview();
         ConvertOverwrite.Unchecked += (_, _) => UpdateConvertPreview();
+        ConvertRun.Click += async (_, _) =>
+        {
+            if (batchMode) await RunJobAsync("Converting files", ConvertBatchAsync);
+            else await RunJobAsync("Converting media", ConvertAsync);
+        };
         ConvertCopy.Click += (_, _) => CopyText(ConvertPreview.Text);
     }
 
@@ -175,6 +180,81 @@ public partial class MainWindow : Window
     private static void AddOption(List<string> args, string option, string value)
     {
         if (!string.IsNullOrWhiteSpace(value)) args.AddRange([option, value.Trim()]);
+    }
+
+    private async Task ConvertAsync(CancellationToken cancellationToken)
+    {
+        var executable = RequireTool("ffmpeg");
+        var (input, output, args) = BuildConversion(requireFiles: true);
+        if (ConvertOutput.Text == suggestedOutput) suggestedOutput = output;
+        ConvertOutput.Text = output;
+        using var inputGuard = new FileStream(input, FileMode.Open, FileAccess.Read, FileShare.Read);
+        double? start = ReadTime(ConvertStart.Text);
+        double? duration = ReadTime(ConvertDuration.Text);
+        var total = await ProbeDurationAsync(input, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (total.HasValue) total = Math.Max(0, total.Value - (start ?? 0));
+        if (duration.HasValue) total = total.HasValue ? Math.Min(total.Value, duration.Value) : duration;
+
+        var stdin = new ProcessInput();
+        processInput = stdin;
+        gracefulStop = true;
+        args.InsertRange(0, ["-progress", "pipe:1", "-nostats"]);
+        var request = new ProcessRequest(executable, args, Input: stdin);
+        LogCommand(request);
+        var progress = new Progress<double>(fraction =>
+        {
+            if (job is not null && !stopping)
+            {
+                JobProgress.IsIndeterminate = false;
+                JobProgress.Value = fraction;
+            }
+        });
+        var result = await MediaProcess.RunAsync(request, line =>
+        {
+            if (total is > 0 && line.StartsWith("out_time_us=", StringComparison.Ordinal)
+                && long.TryParse(line.AsSpan(12), CultureInfo.InvariantCulture, out long microseconds))
+            {
+                ((IProgress<double>)progress).Report(Math.Clamp(microseconds / (total.Value * 1_000_000) * 100, 0, 99));
+            }
+        }, WriteLog, cancellationToken);
+        if (stopping) return;
+        EnsureSuccess(result, "FFmpeg");
+        WriteLog($"Saved {output}");
+    }
+
+    private async Task<double?> ProbeDurationAsync(string input, CancellationToken cancellationToken)
+    {
+        if (FindTool("ffprobe") is not { } executable) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(6));
+        double? duration = null;
+        try
+        {
+            var request = new ProcessRequest(executable, ["-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", "-i", input]);
+            await MediaProcess.RunAsync(request, line => duration = ReadTime(line), null, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+        catch (Win32Exception) { }
+        return duration;
+    }
+
+    private static double? ReadTime(string value)
+    {
+        value = value.Trim();
+        if (double.TryParse(value, CultureInfo.InvariantCulture, out double seconds)
+            && double.IsFinite(seconds) && seconds >= 0) return seconds;
+        var parts = value.Split(':');
+        if (parts.Length is < 2 or > 3) return null;
+        double total = 0;
+        foreach (string part in parts)
+        {
+            if (!double.TryParse(part, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double component)
+                || !double.IsFinite(component)) return null;
+            total = total * 60 + component;
+        }
+        return total;
     }
 
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
