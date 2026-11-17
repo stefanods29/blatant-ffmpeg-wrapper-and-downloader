@@ -76,6 +76,35 @@ internal static class MediaProfiles
         Animation("Animated PNG", "apng", "apng", "apng", ["-plays", "0"]),
     ];
 
+    private static readonly MediaProfile[] AudioFormats =
+    [
+        Audio("MP3", "mp3", "mp3", "libmp3lame", ["-q:a", "2"]),
+        Audio("M4A · AAC", "m4a", "ipod", "aac", ["-b:a", "192k"]),
+        Audio("WAV · PCM", "wav", "wav", "pcm_s16le"),
+        Audio("FLAC", "flac", "flac", "flac"),
+        Audio("Opus", "opus", "opus", "libopus"),
+        Audio("OGG · Vorbis", "ogg", "ogg", "libvorbis", ["-q:a", "5"]),
+        Audio("AAC", "aac", "adts", "aac", ["-b:a", "192k"]),
+        Audio("M4A · ALAC", "m4a", "ipod", "alac"),
+        Audio("AIFF", "aiff", "aiff", "pcm_s16be"),
+        Audio("WMA", "wma", "asf", "wmav2", ["-b:a", "192k", "-ar", "44100", "-ac", "2"]),
+        Audio("WebM · Opus", "webm", "webm", "libopus"),
+        Audio("MKA · FLAC", "mka", "matroska", "flac"),
+        Audio("AC-3", "ac3", "ac3", "ac3", ["-b:a", "384k", "-ar", "48000"]),
+        Audio("E-AC-3", "eac3", "eac3", "eac3", ["-b:a", "384k", "-ar", "48000"]),
+        Audio("DTS", "dts", "dts", "dca", ["-strict", "-2", "-b:a", "768k", "-ar", "48000"]),
+        Audio("MP2", "mp2", "mp2", "mp2", ["-b:a", "192k", "-ar", "48000", "-ac", "2"]),
+        Audio("CAF", "caf", "caf", "pcm_s16le"),
+        Audio("AU", "au", "au", "pcm_s16be"),
+        Audio("WavPack", "wv", "wv", "wavpack"),
+        Audio("True Audio", "tta", "tta", "tta"),
+        Audio("Wave64", "w64", "w64", "pcm_s16le"),
+        Audio("AMR", "amr", "amr", "libopencore_amrnb", ["-b:a", "12.2k", "-ar", "8000", "-ac", "1"]),
+        Audio("AMR Wideband", "awb", "amr", "libvo_amrwbenc", ["-b:a", "23.85k", "-ar", "16000", "-ac", "1"]),
+        Audio("Speex", "spx", "spx", "libspeex", ["-ar", "16000", "-ac", "1"]),
+        Audio("VOC", "voc", "voc", "pcm_s16le", ["-ar", "44100", "-ac", "2"]),
+    ];
+
     private static readonly MediaProfile Remux =
         new("Remux · copy streams to MKV", "mkv", ["-map", "0", "-c", "copy"], Muxer: "matroska");
     private static readonly MediaProfile Original = new("Keep downloaded format", "", []);
