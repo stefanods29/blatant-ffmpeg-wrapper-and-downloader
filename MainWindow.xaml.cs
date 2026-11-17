@@ -22,6 +22,9 @@ public partial class MainWindow : Window
     private readonly object logLock = new();
     private readonly StringBuilder pendingLog = new();
     private readonly DispatcherTimer logTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private readonly string settingsPath = Path.Combine(SettingsDirectory, "settings.json");
+
+    private ToolSettings settings = new();
     private CancellationTokenSource? job;
     private ProcessInput? processInput;
     private bool gracefulStop;
@@ -53,6 +56,7 @@ public partial class MainWindow : Window
         InitializeFormatChoices();
         BindButtons();
         BindFormatChoices();
+        LoadSettings();
         UpdateConvertPreview();
         SetBusy(false);
         SetJobStatus("Ready");
@@ -319,6 +323,12 @@ public partial class MainWindow : Window
     private static string RequireFile(string path, string message) =>
         File.Exists(path) ? Path.GetFullPath(path) : throw new FileNotFoundException(message);
 
+    private string? FindTool(string tool) => MediaProcess.FindExecutable(tool,
+        tool == "ffprobe" ? settings.FFprobe : settings.FFmpeg);
+
+    private string RequireTool(string tool) => FindTool(tool)
+        ?? throw new FileNotFoundException($"{tool} was not found. Set its location under Tools.");
+
     private static void EnsureSuccess(ProcessResult result, string tool)
     {
         if (result.ExitCode != 0) throw new InvalidOperationException($"{tool} exited with code {result.ExitCode}. See Activity for details.");
@@ -351,5 +361,28 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(target.Text)) dialog.FileName = target.Text;
         if (dialog.ShowDialog(this) == true) target.Text = dialog.FileName;
     }
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (File.Exists(settingsPath)) settings = JsonSerializer.Deserialize<ToolSettings>(File.ReadAllText(settingsPath)) ?? new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            WriteLog($"Could not read tool settings ({ex.Message}).");
+        }
+        UpdateToolStatus();
+    }
+
+    private void UpdateToolStatus()
+    {
+        bool ffmpeg = FindTool("ffmpeg") is not null;
+        bool ffprobe = FindTool("ffprobe") is not null;
+        ToolStatus.Text = ffmpeg && ffprobe ? "FFmpeg ready" : ffmpeg ? "FFprobe unavailable" : "FFmpeg unavailable";
+        ToolStatus.ToolTip = $"FFmpeg: {FindTool("ffmpeg") ?? "Unavailable"}\nFFprobe: {FindTool("ffprobe") ?? "Unavailable"}";
+    }
+
+    private sealed record ToolSettings(string FFmpeg = "", string FFprobe = "");
 
 }

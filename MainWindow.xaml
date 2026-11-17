@@ -448,6 +448,11 @@
                                Text="blatant ffmpeg wrapper" FontSize="{DynamicResource BrandSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
                 </Grid>
 
+                <StackPanel x:Name="NavigationTools" DockPanel.Dock="Bottom" Margin="3,0,3,1">
+                    <Border x:Name="NavigationToolsDivider" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,0,0,14" />
+                    <TextBlock x:Name="ToolStatus" Text="Checking FFmpeg…" Style="{StaticResource Caption}"
+                               AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
                 <ScrollViewer x:Name="NavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel x:Name="NavigationButtons">
                         <Button x:Name="ConvertNav" Style="{StaticResource NavigationButton}" Tag="Active" AutomationProperties.Name="Convert">
