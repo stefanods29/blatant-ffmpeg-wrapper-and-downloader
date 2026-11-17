@@ -105,6 +105,35 @@ internal static class MediaProfiles
         Audio("VOC", "voc", "voc", "pcm_s16le", ["-ar", "44100", "-ac", "2"]),
     ];
 
+    private static readonly MediaProfile[] ImageFormats =
+    [
+        Still("PNG", "png", "png"),
+        Still("JPEG", "jpg", "mjpeg", ["-q:v", "2"]),
+        Still("WebP", "webp", "libwebp", muxer: "webp"),
+        Still("AVIF", "avif", "libaom-av1",
+            ["-pix_fmt", "yuv420p", "-still-picture", "1", "-cpu-used", "6"], muxer: "avif"),
+        Still("BMP", "bmp", "bmp"),
+        Still("TIFF", "tiff", "tiff"),
+        Still("GIF", "gif", "gif", ["-loop", "-1"], muxer: "gif"),
+        Still("ICO", "ico", "png", ["-pix_fmt", "rgba"], muxer: "ico", filter: IconDimensions),
+        Still("JPEG XL", "jxl", "libjxl"),
+        Still("JPEG 2000", "jp2", "jpeg2000"),
+        Still("JPEG-LS", "jls", "jpegls"),
+        Still("TGA", "tga", "targa"),
+        Still("OpenEXR", "exr", "exr"),
+        Still("Radiance HDR", "hdr", "hdr"),
+        Still("DPX", "dpx", "dpx"),
+        Still("QOI", "qoi", "qoi"),
+        Still("PPM", "ppm", "ppm"),
+        Still("PGM", "pgm", "pgm"),
+        Still("PBM", "pbm", "pbm"),
+        Still("PAM", "pam", "pam"),
+        Still("PCX", "pcx", "pcx"),
+        Still("SGI", "sgi", "sgi"),
+        Still("Sun Raster", "ras", "sunrast"),
+        Still("FITS", "fits", "fits", muxer: "fits"),
+    ];
+
     private static readonly MediaProfile Remux =
         new("Remux · copy streams to MKV", "mkv", ["-map", "0", "-c", "copy"], Muxer: "matroska");
     private static readonly MediaProfile Original = new("Keep downloaded format", "", []);
@@ -126,6 +155,12 @@ internal static class MediaProfiles
         DownloadKind.Image => [.. ImageFormats, Original, Custom],
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
+
+    internal static DownloadKind? SuggestKind(string path)
+    {
+        string extension = Path.GetExtension(path.Trim()).TrimStart('.');
+        return InputKinds.TryGetValue(extension, out var kind) ? kind : null;
+    }
 
     internal static bool KeepsOriginal(MediaProfile profile) => profile == Original;
     internal static bool IsCustom(MediaProfile profile) => profile == Custom;
@@ -155,4 +190,21 @@ internal static class MediaProfiles
         return new(name, extension, [.. arguments], filter, muxer) { Encoders = [encoder] };
     }
 
+    private static IReadOnlyDictionary<string, DownloadKind> BuildInputKinds()
+    {
+        var kinds = new Dictionary<string, DownloadKind>(StringComparer.OrdinalIgnoreCase);
+        var aliases = new (DownloadKind Kind, MediaProfile[] Profiles, string[] Extensions)[]
+        {
+            (DownloadKind.Audio, AudioFormats, ["aif", "aifc", "alac", "ape", "dff", "dsf", "m4b", "m4r", "m4p", "mpa", "oga", "wave"]),
+            (DownloadKind.Video, VideoFormats, ["avs", "h264", "hevc", "m1v", "m2t", "m2v", "mpe", "mpeg", "mts", "nsv", "rm", "rmvb", "tod", "y4m"]),
+            (DownloadKind.Image, ImageFormats, ["apng", "avifs", "dds", "fit", "heic", "heif", "icns", "j2c", "j2k", "jfif",
+                "jpe", "jpeg", "jpf", "jpx", "pnm", "psd", "rgb", "rgba", "svg", "tif", "xbm", "xwd"]),
+        };
+        foreach (var group in aliases)
+        {
+            foreach (var extension in group.Profiles.Select(profile => profile.Extension).Concat(group.Extensions))
+                kinds[extension] = group.Kind;
+        }
+        return kinds;
+    }
 }
