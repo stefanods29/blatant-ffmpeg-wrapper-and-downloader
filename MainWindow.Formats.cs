@@ -132,3 +132,64 @@ public partial class MainWindow
         UpdateAppearance(appearance with { PreviewPosition = position == "Hidden" ? lastPreviewPosition : "Hidden" });
     }
 
+    private IReadOnlyList<MediaProfile> AvailableProfiles(IReadOnlyList<MediaProfile> profiles) =>
+        formatAvailability is { } tools ? profiles.Where(tools.Supports).ToArray() : profiles;
+
+    private async Task ReadAvailableFormatsAsync()
+    {
+        var executable = FindTool("ffmpeg");
+        if (string.Equals(executable, formatToolPath, StringComparison.OrdinalIgnoreCase)) return;
+        formatToolPath = executable;
+        int revision = ++formatRevision;
+        if (executable is null)
+        {
+            formatAvailability = null;
+            UpdateConvertFormats();
+            UpdateDownloadFormats();
+            RefreshBatchFormats();
+            return;
+        }
+
+        FormatAvailability? availability = null;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        try
+        {
+            var muxers = ReadFormatNamesAsync(executable, encoders: false, timeout.Token);
+            var encoders = ReadFormatNamesAsync(executable, encoders: true, timeout.Token);
+            await Task.WhenAll(muxers, encoders);
+            if (muxers.Result.Count > 0 && encoders.Result.Count > 0)
+                availability = new FormatAvailability(muxers.Result, encoders.Result);
+        }
+        catch (Exception error) when (error is IOException or Win32Exception or OperationCanceledException or InvalidOperationException)
+        {
+            WriteLog("Could not check which formats this FFmpeg build supports. Showing the full format list.");
+        }
+
+        if (revision != formatRevision || !IsLoaded) return;
+        formatAvailability = availability;
+        UpdateConvertFormats();
+        UpdateDownloadFormats();
+        RefreshBatchFormats();
+    }
+
+    private static async Task<HashSet<string>> ReadFormatNamesAsync(string executable, bool encoders, CancellationToken token)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var result = await MediaProcess.RunAsync(new ProcessRequest(executable, ["-hide_banner", encoders ? "-encoders" : "-muxers"]), line =>
+        {
+            var parts = line.Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 3 || parts[1] == "=") return;
+            bool isEntry = encoders ? parts[0].Length == 6 && (parts[0][0] is 'V' or 'A' or 'S')
+                : parts[0][0] == 'E';
+            if (isEntry) names.UnionWith(parts[1].Split(','));
+        }, null, token);
+        if (result.ExitCode != 0) names.Clear();
+        return names;
+    }
+
+    private sealed record FormatAvailability(HashSet<string> Muxers, HashSet<string> Encoders)
+    {
+        internal bool Supports(MediaProfile profile) =>
+            (profile.Muxer is null || Muxers.Contains(profile.Muxer)) && profile.Encoders.All(Encoders.Contains);
+    }
+}
