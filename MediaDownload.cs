@@ -148,4 +148,62 @@ internal static class MediaDownload
         return stem;
     }
 
+    private static async Task<IReadOnlyList<string>> FetchVideoOrAudioAsync(
+        Uri url, DownloadKind kind, string directory, string? ffmpegPath,
+        Action<string> log, CancellationToken cancellationToken)
+    {
+        var executable = FindTool("yt-dlp") ?? throw MissingTool("yt-dlp", "video and audio pages");
+        // Read the final filename after yt-dlp merges the streams.
+        var arguments = new List<string>
+        {
+            "--ignore-config", "--no-plugin-dirs", "--no-playlist", "--playlist-items", "1",
+            "--no-simulate", "--progress", "--newline", "--color", "never",
+            "--windows-filenames", "--paths", directory, "--output", "%(title).100B [%(id)s].%(ext)s",
+            "--print", $"after_move:{FileMarker}%(filepath)j"
+        };
+
+        if (kind == DownloadKind.Audio)
+            arguments.AddRange(["--format", "bestaudio/best"]);
+        if (!string.IsNullOrWhiteSpace(ffmpegPath))
+            arguments.AddRange(["--ffmpeg-location", ffmpegPath]);
+
+        var deno = FindTool("deno");
+        if (deno is not null) arguments.AddRange(["--js-runtimes", "deno:" + deno]);
+        arguments.AddRange(["--js-runtimes", "node", "--", url.AbsoluteUri]);
+
+        log("Resolving the page with yt-dlp…");
+        var finished = new List<string>();
+        var result = await MediaProcess.RunAsync(new(executable, arguments, directory), line =>
+        {
+            if (line.StartsWith(FileMarker, StringComparison.Ordinal))
+            {
+                var filename = JsonSerializer.Deserialize<string>(line[FileMarker.Length..]);
+                if (filename is null) return;
+                var fullPath = Path.GetFullPath(filename, directory);
+                if (string.Equals(Path.GetDirectoryName(fullPath), directory, StringComparison.OrdinalIgnoreCase) && File.Exists(fullPath))
+                    finished.Add(fullPath);
+            }
+            else
+            {
+                LogExtractorLine(line, url, log);
+            }
+        }, line => LogExtractorLine(line, url, log), cancellationToken).ConfigureAwait(false);
+
+        if (result.ExitCode != 0 || finished.Count == 0)
+            throw new InvalidOperationException("yt-dlp could not download media from this link. See the job log for details.");
+
+        return finished;
+    }
+
+    private static void LogExtractorLine(string line, Uri url, Action<string> log)
+    {
+        if (url.Query.Length > 0)
+            line = line.Replace(url.Query, "?[redacted]", StringComparison.Ordinal);
+        log(line);
+    }
+
+    private static string? FindTool(string tool) => MediaProcess.FindExecutable(tool, "");
+
+    private static InvalidOperationException MissingTool(string tool, string purpose) => new(
+        $"{tool}.exe is required for {purpose}. Place it in the tools folder beside the app or add it to PATH.");
 }
