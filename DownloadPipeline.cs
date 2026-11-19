@@ -106,6 +106,31 @@ internal static class DownloadPipeline
         }
     }
 
+    private static async Task<ProcessResult> EncodeAsync(string executable, string source, IReadOnlyList<string> options,
+        string staged, Action<string> log, CancellationToken cancellationToken)
+    {
+        // Read %03d in a filename literally so FFmpeg does not open a numbered sibling.
+        bool useLiteralPattern = Regex.IsMatch(source, "%[0-9]*d", RegexOptions.CultureInvariant);
+        bool patternOptionRejected = false;
+        var result = await RunFfmpegAsync(useLiteralPattern).ConfigureAwait(false);
+        if (result.ExitCode != 0 && patternOptionRejected)
+            return await RunFfmpegAsync(false).ConfigureAwait(false);
+        return result;
+
+        Task<ProcessResult> RunFfmpegAsync(bool literalPattern)
+        {
+            List<string> arguments = ["-hide_banner", "-nostdin", "-n"];
+            if (literalPattern) arguments.AddRange(["-pattern_type", "none"]);
+            arguments.AddRange(["-i", source, .. options, staged]);
+            return MediaProcess.RunAsync(new(executable, arguments), log, line =>
+            {
+                if (literalPattern && line.Contains("Option pattern_type not found", StringComparison.Ordinal))
+                    patternOptionRejected = true;
+                log(line);
+            }, cancellationToken);
+        }
+    }
+
     private static string Publish(string staged, string destination, string stem, string extension,
         CancellationToken cancellationToken)
     {
