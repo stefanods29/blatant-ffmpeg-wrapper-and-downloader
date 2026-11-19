@@ -195,6 +195,33 @@ internal static class MediaDownload
         return finished;
     }
 
+    private static async Task<IReadOnlyList<string>> FetchGalleryAsync(
+        Uri url, string directory, Action<string> log, CancellationToken cancellationToken)
+    {
+        var executable = FindTool("gallery-dl") ?? throw MissingTool("gallery-dl", "image pages");
+        var images = string.Join(", ", ImageExtensions.Select(extension => $"'{extension[1..]}'"));
+        string[] arguments =
+        [
+            "--config-ignore", "--no-input", "--no-colors", "--destination", directory,
+            "--restrict-filenames", "windows", "--filter", $"extension.lower() in ({images})", "--", url.AbsoluteUri
+        ];
+
+        log("Resolving the page with gallery-dl…");
+        void Report(string line) => LogExtractorLine(line, url, log);
+        var result = await MediaProcess.RunAsync(new(executable, arguments, directory), Report, Report, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException("gallery-dl could not download images from this link. See the job log for details.");
+
+        var files = Directory.EnumerateFiles(directory, "*", new EnumerationOptions
+            { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint })
+            .Where(path => ImageExtensions.Contains(Path.GetExtension(path)))
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (files.Length == 0)
+            throw new InvalidOperationException("gallery-dl found no supported images at this link.");
+
+        return files;
+    }
+
     private static void LogExtractorLine(string line, Uri url, Action<string> log)
     {
         if (url.Query.Length > 0)
