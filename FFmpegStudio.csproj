@@ -11,6 +11,11 @@
     <ApplicationIcon>Studio.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Dirkster.AvalonDock" Version="5.1.0" />
+    <PackageReference Include="Dirkster.AvalonDock.Serializer.Xml" Version="5.1.0" />
+    <PackageReference Include="Dirkster.AvalonDock.Themes.Arc" Version="5.1.0" />
+  </ItemGroup>
+  <ItemGroup>
     <Resource Include="Studio.ico" />
     <Resource Include="StudioLogo.png" />
   </ItemGroup>
