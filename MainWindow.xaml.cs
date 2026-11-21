@@ -107,7 +107,20 @@ public partial class MainWindow : Window
         DownloadRun.Click += async (_, _) => await StartDownloadAsync();
 
         InsertCommandInput.Click += (_, _) => InsertInput();
+        BrowseCommandWorkingDirectory.Click += (_, _) => ChooseFolder(CommandWorkingDirectory);
+        BrowseCommandInputFile.Click += (_, _) => ChooseFile(CommandInputFile, "Select file for standard input");
+        BrowseCommandOutputFile.Click += (_, _) => ChooseOutput(CommandOutputFile, null,
+            "Save standard output to a new file", allowOverwrite: false);
         CommandRun.Click += async (_, _) => await RunJobAsync("Running command", RunCommandAsync);
+        CommandSend.Click += async (_, _) => await SendInputAsync();
+        CommandStdin.KeyDown += async (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter && CommandSend.IsEnabled)
+            {
+                e.Handled = true;
+                await SendInputAsync();
+            }
+        };
         CommandCopy.Click += (_, _) =>
         {
             try
@@ -327,6 +340,35 @@ public partial class MainWindow : Window
             if (first is "ffmpeg" or "ffprobe") return (first, args.Skip(1).ToArray());
         }
         return (tool, args);
+    }
+
+    private async Task RunCommandAsync(CancellationToken cancellationToken)
+    {
+        var (tool, arguments) = ReadCommand();
+        var workingDirectory = OptionalText(CommandWorkingDirectory);
+        if (workingDirectory is not null)
+        {
+            if (!Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException("Choose an existing working directory.");
+            workingDirectory = Path.GetFullPath(workingDirectory);
+        }
+        var stdin = OptionalText(CommandInputFile);
+        var stdout = OptionalText(CommandOutputFile);
+        var input = stdin is null ? new ProcessInput() : null;
+        var request = new ProcessRequest(RequireTool(tool), arguments, workingDirectory, stdin, stdout, input);
+        processInput = input;
+        CommandSend.IsEnabled = input is not null;
+        LogCommand(request);
+        EnsureSuccess(await MediaProcess.RunAsync(request, WriteLog, WriteLog, cancellationToken), tool);
+        if (stdout is not null) WriteLog($"Saved standard output to {stdout}");
+    }
+
+    private static string? OptionalText(TextBox field) =>
+        string.IsNullOrWhiteSpace(field.Text) ? null : field.Text.Trim();
+
+    private async Task SendInputAsync()
+    {
+        if (processInput is not { } input) return;
+        if (await input.SendAsync(CommandStdin.Text)) CommandStdin.Clear();
     }
 
     private void InsertInput()

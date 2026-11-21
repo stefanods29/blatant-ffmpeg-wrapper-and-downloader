@@ -718,6 +718,46 @@
                                      TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Command arguments" />
                             <TextBlock Text="Paste arguments or a full command. Use double quotes around paths or values that contain spaces."
                                        Style="{StaticResource Caption}" Margin="0,5,0,12" />
+                            <Expander Header="Working directory and streams" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="Working directory" Style="{StaticResource FieldLabel}" />
+                                    <Grid Margin="0,0,0,11">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CommandWorkingDirectory" AutomationProperties.Name="Command working directory" />
+                                        <Button x:Name="BrowseCommandWorkingDirectory" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for command working directory" />
+                                    </Grid>
+                                    <TextBlock Text="Read standard input from file" Style="{StaticResource FieldLabel}" />
+                                    <Grid Margin="0,0,0,11">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CommandInputFile" AutomationProperties.Name="Standard input file" />
+                                        <Button x:Name="BrowseCommandInputFile" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for standard input file" />
+                                    </Grid>
+                                    <TextBlock Text="Write standard output to file" Style="{StaticResource FieldLabel}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CommandOutputFile" AutomationProperties.Name="Standard output file" />
+                                        <Button x:Name="BrowseCommandOutputFile" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for standard output file" />
+                                    </Grid>
+                                </StackPanel>
+                            </Expander>
+                            <TextBlock Text="Send text to the running process" Style="{StaticResource FieldLabel}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="CommandStdin" AutomationProperties.Name="Text to send to standard input" />
+                                <Button x:Name="CommandSend" Grid.Column="1" Content="Send" Margin="7,0,0,0" IsEnabled="False" />
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </ScrollViewer>
