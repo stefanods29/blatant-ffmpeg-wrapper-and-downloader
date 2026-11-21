@@ -55,9 +55,12 @@ public partial class MainWindow : Window
         }
 
         InitializeFormatChoices();
+        InitializeBatch();
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var downloads = Path.Combine(home, "Downloads");
         DownloadFolder.Text = Directory.Exists(downloads) ? downloads : home;
+        InitializeDownloadQueue();
+
         BindButtons();
         BindFormatChoices();
         LoadSettings();
@@ -132,6 +135,11 @@ public partial class MainWindow : Window
 
     private void UpdateConvertPreview()
     {
+        if (batchMode)
+        {
+            ConvertPreview.Text = "Each queued file uses its selected format. Commands appear in Activity during the batch.";
+            return;
+        }
         if (ConvertPreset.SelectedItem is not MediaProfile) return;
         try
         {
@@ -332,6 +340,8 @@ public partial class MainWindow : Window
     private void SetBusy(bool active)
     {
         StopButton.IsEnabled = active;
+        BatchView.SetBusy(active);
+        DownloadQueueView.SetBusy(active);
         UpdateToolActions();
         UpdateHeaderJobControls();
         CommandSend.IsEnabled = false;

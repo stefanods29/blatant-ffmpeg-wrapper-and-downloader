@@ -530,6 +530,10 @@
                                     <TextBox x:Name="ConvertInput" AutomationProperties.Name="Input file" />
                                     <Button x:Name="BrowseConvertInput" Grid.Column="1" Content="Choose files…" Margin="7,0,0,0" AutomationProperties.Name="Choose files" />
                                 </Grid>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="ConvertQueueButton" DockPanel.Dock="Right" Content="Open queue" Style="{StaticResource QuietButton}" Visibility="Collapsed" />
+                                    <TextBlock Text="Drop files here to add them to Convert." Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                </DockPanel>
                                 <Grid Margin="0,0,0,13">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -582,6 +586,7 @@
                                 </Expander>
                             </StackPanel>
                         </ScrollViewer>
+                        <local:BatchQueueView x:Name="BatchView" Visibility="Collapsed" />
                         <Border x:Name="ConvertCommandPane" Grid.Column="1" Padding="{DynamicResource PreviewPadding}" Background="{DynamicResource RailBrush}"
                                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0">
                             <Grid>
@@ -622,7 +627,10 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBox x:Name="DownloadUrl" AcceptsReturn="True" MaxLines="4" TextWrapping="Wrap"
                                              VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Media link" />
+                                    <Button x:Name="DownloadQueueButton" Grid.Column="1" Content="Open link queue" Margin="7,0,0,0" VerticalAlignment="Top" />
                                 </Grid>
+                                <TextBlock Text="Paste a direct file or supported page link. Paste several links to open the queue."
+                                           Style="{StaticResource Caption}" Margin="0,5,0,12" />
                                 <Grid Margin="0,0,0,13">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -669,6 +677,7 @@
                                 </Expander>
                             </StackPanel>
                         </ScrollViewer>
+                        <local:BatchQueueView x:Name="DownloadQueueView" IsLinkQueue="True" Visibility="Collapsed" />
                         <Border Grid.Row="1" Background="{DynamicResource RailBrush}">
                             <Button x:Name="DownloadRun" Style="{StaticResource PrimaryButton}" Content="Download media"
                                     HorizontalAlignment="Right" Margin="8,6,12,6" />
