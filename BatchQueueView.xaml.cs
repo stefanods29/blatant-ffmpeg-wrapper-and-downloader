@@ -74,10 +74,45 @@ public partial class BatchQueueView : UserControl
         return LinksInput.Focus();
     }
 
+    internal int AddFiles(IEnumerable<string> files)
+    {
+        if (!CanEdit || IsLinkQueue) return 0;
+        var seen = new HashSet<string>(items.Select(item => item.Source), StringComparer.OrdinalIgnoreCase);
+        int added = 0;
+        foreach (string file in files)
+        {
+            if (string.IsNullOrWhiteSpace(file)) continue;
+            string path;
+            try { path = Path.GetFullPath(file); }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
+            if (!seen.Add(path)) continue;
+            AddItem(new BatchQueueItem(path, MediaProfiles.SuggestKind(path) ?? DownloadKind.Video, formats));
+            added++;
+        }
+
+        if (added > 0) RefreshQueue();
+        return added;
+    }
+
     private void AddItem(BatchQueueItem item)
     {
         item.KindChanged += OnRowKindChanged;
         items.Add(item);
+    }
+
+    internal IReadOnlyList<BatchQueueItem> PendingItems() =>
+        items.Where(item => item.SelectedFormat is not null && item.State is not (BatchState.Running or BatchState.Complete)).ToArray();
+
+    internal void SetBusy(bool value)
+    {
+        if (CanEdit == !value) return;
+        SetValue(CanEditPropertyKey, !value);
+        UpdateActions();
+        if (!value && deferredFormats is { } choices)
+        {
+            deferredFormats = null;
+            ApplyFormats(choices);
+        }
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo info)
@@ -98,6 +133,61 @@ public partial class BatchQueueView : UserControl
     }
 
     private void UpdateRowLayout(double width) => SetValue(CompactRowsPropertyKey, width < 570 * Math.Max(1, FontSize / 13));
+
+    private void RefreshQueue()
+    {
+        string source = IsLinkQueue ? "link" : "file";
+        QueueTitle.Text = Count switch { 0 => QueueName, 1 => $"1 {source} in queue", _ => $"{Count} {source}s in queue" };
+        EmptyState.Visibility = HasItems ? Visibility.Collapsed : Visibility.Visible;
+        if (IsLinkQueue && !HasItems) SetLinkInputVisible(true);
+        UpdateActions();
+        OnQueueChanged();
+    }
+
+    private void UpdateActions()
+    {
+        AddFilesButton.IsEnabled = CanEdit;
+        LinkInputPanel.IsEnabled = CanEdit;
+        SingleModeButton.IsEnabled = CanEdit;
+        ClearQueueButton.IsEnabled = CanEdit && HasItems;
+        SettingsPanel.IsEnabled = CanEdit;
+        UpdateAddLinks();
+        UpdateApplyAll();
+    }
+
+    private void RequestSourceInput(object sender, RoutedEventArgs args)
+    {
+        if (IsLinkQueue) FocusLinkInput();
+        else AddFilesRequested?.Invoke();
+    }
+
+    private void RequestFolder(object sender, RoutedEventArgs args) => BrowseFolderRequested?.Invoke();
+
+    private void RequestSingleMode(object sender, RoutedEventArgs args) => SingleModeRequested?.Invoke();
+
+    private void ClearQueue(object sender, RoutedEventArgs args)
+    {
+        if (!CanEdit || !HasItems) return;
+        FocusSourceInput();
+        foreach (var item in items) item.KindChanged -= OnRowKindChanged;
+        items.Clear();
+        RefreshQueue();
+    }
+
+    private void RemoveFile(object sender, RoutedEventArgs args)
+    {
+        if (!CanEdit || sender is not FrameworkElement { DataContext: BatchQueueItem item } || !items.Remove(item)) return;
+        item.KindChanged -= OnRowKindChanged;
+        if (!HasItems) FocusSourceInput();
+        RefreshQueue();
+    }
+
+    private void FocusSourceInput()
+    {
+        if (IsLinkQueue) FocusLinkInput();
+        else AddFilesButton.Focus();
+    }
+}
 
 internal sealed class BatchQueueItem : INotifyPropertyChanged
 {
@@ -168,6 +258,18 @@ internal sealed class BatchQueueItem : INotifyPropertyChanged
         BatchState.Complete => "Output path for ",
         _ => "Details for ",
     }) + FileName;
+
+    internal void ApplyResult(BatchUpdate update) => SetResult(update.State, update.Output, update.Error);
+
+    private void SetResult(BatchState state, string? output, string? error)
+    {
+        State = state;
+        outputPath = output;
+        errorMessage = error;
+        Notify(nameof(StatusText));
+        Notify(nameof(Detail));
+        Notify(nameof(DetailName));
+    }
 
     private void Notify(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
 }
