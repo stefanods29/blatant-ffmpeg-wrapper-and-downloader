@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         [
             (ConvertNav, ConvertPage, "Convert", "Choose or drop files, then pick the formats you want to save."),
             (DownloadNav, DownloadPage, "Download", "Paste links and choose how to save them."),
+            (CommandNav, CommandPage, "Command editor", "Run FFmpeg or FFprobe with your own arguments."),
         ];
         foreach (var entry in pages)
         {
@@ -56,6 +57,8 @@ public partial class MainWindow : Window
 
         InitializeFormatChoices();
         InitializeBatch();
+        CommandTool.ItemsSource = new[] { "ffmpeg", "ffprobe" };
+        CommandTool.SelectedIndex = 0;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var downloads = Path.Combine(home, "Downloads");
         DownloadFolder.Text = Directory.Exists(downloads) ? downloads : home;
@@ -94,8 +97,26 @@ public partial class MainWindow : Window
             else await RunJobAsync("Converting media", ConvertAsync);
         };
         ConvertCopy.Click += (_, _) => CopyText(ConvertPreview.Text);
+        ConvertToCommand.Click += (_, _) =>
+        {
+            try { OpenCommand("ffmpeg", BuildConversion(requireFiles: false).Arguments); }
+            catch (FormatException ex) { ReportError(ex.Message); }
+        };
+
         BrowseDownloadFolder.Click += (_, _) => ChooseFolder(DownloadFolder);
         DownloadRun.Click += async (_, _) => await StartDownloadAsync();
+
+        InsertCommandInput.Click += (_, _) => InsertInput();
+        CommandRun.Click += async (_, _) => await RunJobAsync("Running command", RunCommandAsync);
+        CommandCopy.Click += (_, _) =>
+        {
+            try
+            {
+                var command = ReadCommand();
+                CopyText(MediaProcess.DisplayCommand(FindTool(command.Tool) ?? command.Tool, command.Arguments));
+            }
+            catch (FormatException ex) { ReportError(ex.Message); }
+        };
 
     }
 
@@ -294,6 +315,39 @@ public partial class MainWindow : Window
         DownloadCustomExpander.IsExpanded = custom;
         DownloadCustomExtension.IsEnabled = custom;
         DownloadCustomOptions.IsEnabled = custom;
+    }
+
+    private (string Tool, IReadOnlyList<string> Arguments) ReadCommand()
+    {
+        string tool = (string)CommandTool.SelectedItem;
+        var args = MediaProcess.ParseArguments(CommandArguments.Text);
+        if (args.Count > 0)
+        {
+            string first = Path.GetFileNameWithoutExtension(args[0]).ToLowerInvariant();
+            if (first is "ffmpeg" or "ffprobe") return (first, args.Skip(1).ToArray());
+        }
+        return (tool, args);
+    }
+
+    private void InsertInput()
+    {
+        var dialog = new OpenFileDialog { Filter = "All files|*.*", Title = "Insert input path" };
+        if (dialog.ShowDialog(this) != true) return;
+        int start = CommandArguments.SelectionStart;
+        string value = MediaProcess.DisplayCommand("-i", [dialog.FileName]);
+        if (start > 0 && !char.IsWhiteSpace(CommandArguments.Text[start - 1])) value = " " + value;
+        CommandArguments.SelectedText = value + " ";
+        CommandArguments.CaretIndex = start + value.Length + 1;
+        CommandArguments.Focus();
+    }
+
+    private void OpenCommand(string tool, IReadOnlyList<string> arguments)
+    {
+        CommandTool.SelectedItem = tool;
+        var display = MediaProcess.DisplayCommand(tool, arguments);
+        CommandArguments.Text = display[tool.Length..].TrimStart();
+        ShowPage(CommandPage);
+        CommandArguments.Focus();
     }
 
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
