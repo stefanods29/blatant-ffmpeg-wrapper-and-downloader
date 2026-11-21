@@ -114,3 +114,37 @@ public partial class MainWindow
         AutomationProperties.SetName(DownloadRun, (string)DownloadRun.Content);
     }
 
+    private async Task StartDownloadAsync()
+    {
+        if (downloadQueueMode)
+        {
+            await RunJobAsync("Downloading links", DownloadBatchAsync);
+            return;
+        }
+
+        string[] entries = SplitLinkEntries(DownloadUrl.Text);
+        if (entries.Length > 1) QueueDownloadLinks(entries);
+        else await RunJobAsync("Downloading media", DownloadAsync);
+    }
+
+    private async Task DownloadAsync(CancellationToken cancellationToken)
+    {
+        if (!TryDownloadLink(DownloadUrl.Text, out var link))
+            throw new InvalidOperationException("Paste a valid HTTP or HTTPS media link.");
+
+        var request = new DownloadRequest(link, (DownloadKind)DownloadKindBox.SelectedItem, (MediaProfile)DownloadPreset.SelectedItem,
+            DownloadCustomExtension.Text, DownloadCustomOptions.Text);
+        await DownloadPipeline.RunAsync(FindTool("ffmpeg"), request, DownloadFolder.Text.Trim(), WriteLog, (done, total) =>
+        {
+            void Update()
+            {
+                SetJobStatus($"Saved file {done} of {total}");
+                JobProgress.IsIndeterminate = false;
+                JobProgress.Value = 100d * done / total;
+            }
+
+            if (Dispatcher.CheckAccess()) Update();
+            else Dispatcher.Invoke(Update);
+        }, cancellationToken);
+    }
+
