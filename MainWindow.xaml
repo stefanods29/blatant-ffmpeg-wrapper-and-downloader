@@ -485,6 +485,15 @@
                                             <TextBlock Text="Command" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                         </StackPanel>
                                     </Button>
+                                    <Button x:Name="InspectNav" Style="{StaticResource NavigationButton}" AutomationProperties.Name="Inspect media">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Viewbox Width="16" Height="16" Margin="0,0,10,0">
+                                                <Path Data="M 7,13 A 6,6 0 1 1 7,1 A 6,6 0 0 1 7,13 M 11,11 L 15,15"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" />
+                                            </Viewbox>
+                                            <TextBlock Text="Media info" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </StackPanel>
                         </Expander>
@@ -758,6 +767,31 @@
                                 <TextBox x:Name="CommandStdin" AutomationProperties.Name="Text to send to standard input" />
                                 <Button x:Name="CommandSend" Grid.Column="1" Content="Send" Margin="7,0,0,0" IsEnabled="False" />
                             </Grid>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="InspectPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Style="{StaticResource Card}" Margin="26,0,26,8">
+                        <StackPanel>
+                            <TextBlock Text="Media file" Style="{StaticResource FieldLabel}" />
+                            <Grid Margin="0,0,0,13">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="InspectInput" AutomationProperties.Name="Media file to inspect" />
+                                <Button x:Name="BrowseInspectInput" Grid.Column="1" Content="Browse…" Margin="7,0,0,0" AutomationProperties.Name="Browse for media to inspect" />
+                                <Button x:Name="InspectRun" Grid.Column="2" Content="Inspect media" Style="{StaticResource PrimaryButton}" Margin="7,0,0,0" />
+                            </Grid>
+                            <TextBlock x:Name="InspectSummary" Style="{StaticResource Caption}" Text="Inspect a media file to see its container, streams, and metadata." Margin="0,0,0,12" />
+                            <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                                <Button x:Name="InspectCopy" DockPanel.Dock="Right" Content="Copy JSON" Style="{StaticResource QuietButton}" />
+                                <TextBlock Text="FFprobe JSON" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox x:Name="InspectOutput" Style="{StaticResource CodeField}" Height="225" IsReadOnly="True"
+                                     AutomationProperties.Name="FFprobe JSON output" />
                         </StackPanel>
                     </Border>
                 </ScrollViewer>

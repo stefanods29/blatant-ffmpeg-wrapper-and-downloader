@@ -49,6 +49,7 @@ public partial class MainWindow : Window
             (ConvertNav, ConvertPage, "Convert", "Choose or drop files, then pick the formats you want to save."),
             (DownloadNav, DownloadPage, "Download", "Paste links and choose how to save them."),
             (CommandNav, CommandPage, "Command editor", "Run FFmpeg or FFprobe with your own arguments."),
+            (InspectNav, InspectPage, "Media inspector", "Read a file’s streams, metadata, chapters, and container details."),
         ];
         foreach (var entry in pages)
         {
@@ -131,6 +132,9 @@ public partial class MainWindow : Window
             catch (FormatException ex) { ReportError(ex.Message); }
         };
 
+        BrowseInspectInput.Click += (_, _) => ChooseFile(InspectInput);
+        InspectRun.Click += async (_, _) => await RunJobAsync("Inspecting media", InspectAsync);
+        InspectCopy.Click += (_, _) => CopyText(InspectOutput.Text);
     }
 
     private void ShowPage(FrameworkElement page)
@@ -390,6 +394,43 @@ public partial class MainWindow : Window
         CommandArguments.Text = display[tool.Length..].TrimStart();
         ShowPage(CommandPage);
         CommandArguments.Focus();
+    }
+
+    private async Task InspectAsync(CancellationToken cancellationToken)
+    {
+        var input = RequireFile(InspectInput.Text.Trim(), "Choose a readable media file.");
+        var request = new ProcessRequest(RequireTool("ffprobe"),
+            ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", "-i", input]);
+        InspectOutput.Clear();
+        InspectSummary.Text = "Reading media…";
+        LogCommand(request);
+        var output = new StringBuilder();
+        try
+        {
+            EnsureSuccess(await MediaProcess.RunAsync(request, line => output.AppendLine(line), WriteLog, cancellationToken), "FFprobe");
+            InspectOutput.Text = output.ToString();
+            using var document = JsonDocument.Parse(InspectOutput.Text);
+            var root = document.RootElement;
+            var summary = new List<string> { Path.GetFileName(input) };
+            if (root.TryGetProperty("format", out var format))
+            {
+                if (format.TryGetProperty("format_long_name", out var name)) summary.Add(name.GetString() ?? "Media");
+                if (format.TryGetProperty("duration", out var length) && ReadTime(length.GetString() ?? "") is double seconds
+                    && seconds < TimeSpan.MaxValue.TotalSeconds)
+                    summary.Add(TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture));
+            }
+            if (root.TryGetProperty("streams", out var streams))
+            {
+                int count = streams.GetArrayLength();
+                summary.Add(count == 1 ? "1 stream" : $"{count} streams");
+            }
+            InspectSummary.Text = string.Join("  ·  ", summary);
+        }
+        catch
+        {
+            InspectSummary.Text = "Media information unavailable";
+            throw;
+        }
     }
 
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
