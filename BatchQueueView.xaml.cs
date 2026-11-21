@@ -94,6 +94,25 @@ public partial class BatchQueueView : UserControl
         return added;
     }
 
+    internal int AddLinks(IEnumerable<Uri> links)
+    {
+        if (!CanEdit || !IsLinkQueue) return 0;
+        var seen = new HashSet<string>(items.Select(item => item.Source), StringComparer.Ordinal);
+        int added = 0;
+        foreach (Uri link in links)
+        {
+            string source = link.AbsoluteUri;
+            if (!seen.Add(source)) continue;
+            string label = link.GetComponents(UriComponents.Host | UriComponents.Port | UriComponents.Path, UriFormat.UriEscaped);
+            var kind = MediaProfiles.SuggestKind(link.AbsolutePath) ?? DownloadKind.Video;
+            AddItem(new BatchQueueItem(source, kind, formats, label));
+            added++;
+        }
+
+        if (added > 0) RefreshQueue();
+        return added;
+    }
+
     private void AddItem(BatchQueueItem item)
     {
         item.KindChanged += OnRowKindChanged;
@@ -156,6 +175,34 @@ public partial class BatchQueueView : UserControl
         Func<DownloadKind, IReadOnlyList<MediaProfile>> choices) =>
         Kinds.ToDictionary(kind => kind, kind => (IReadOnlyList<MediaProfile>)choices(kind)
             .Where(profile => !MediaProfiles.IsCustom(profile)).ToArray());
+
+    private void UpdateSourceMode()
+    {
+        SetLinkInputVisible(IsLinkQueue);
+        AddFilesButton.Content = IsLinkQueue ? "Add more links…" : "Add files…";
+        AutomationProperties.SetName(AddFilesButton, IsLinkQueue ? "Add more links" : "Add files to queue");
+        SingleModeButton.Content = IsLinkQueue ? "Single link" : "Single file";
+        AutomationProperties.SetName(SingleModeButton, IsLinkQueue ? "Switch to single-link download" : "Switch to single-file conversion");
+
+        OutputFolderLabel.Text = IsLinkQueue ? "Save to folder (required)" : "Output folder (optional)";
+        OutputFolderBox.ToolTip = IsLinkQueue ? "Choose a folder to save the downloads." : "Leave blank to save beside each source file.";
+        AutomationProperties.SetHelpText(OutputFolderBox, (string)OutputFolderBox.ToolTip);
+        AutomationProperties.SetName(OutputFolderBox, IsLinkQueue ? "Save to folder" : "Batch output folder");
+        AutomationProperties.SetName(BrowseFolderButton, IsLinkQueue ? "Browse for download folder" : "Browse for batch output folder");
+
+        string sources = IsLinkQueue ? "links" : "files";
+        AutomationProperties.SetName(BulkTypeBox, $"Output type for all {sources}");
+        AutomationProperties.SetName(BulkFormatBox, $"Output format for all {sources}");
+        AutomationProperties.SetName(QueueItems, QueueName);
+        EmptyState.Text = IsLinkQueue ? "Added links will appear here." : "Drop media files here or choose Add files to start the queue.";
+        RefreshQueue();
+    }
+
+    private void SetLinkInputVisible(bool value)
+    {
+        LinkInputPanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        AddFilesButton.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void RefreshQueue()
     {
@@ -232,6 +279,11 @@ public partial class BatchQueueView : UserControl
     {
         if (IsLinkQueue) FocusLinkInput();
         else AddFilesRequested?.Invoke();
+    }
+
+    private void RequestLinks(object sender, RoutedEventArgs args)
+    {
+        if (CanEdit && !string.IsNullOrWhiteSpace(LinksInput.Text)) LinksRequested?.Invoke(LinksInput.Text);
     }
 
     private void RequestFolder(object sender, RoutedEventArgs args) => BrowseFolderRequested?.Invoke();
