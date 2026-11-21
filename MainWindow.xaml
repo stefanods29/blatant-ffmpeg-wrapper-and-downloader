@@ -504,6 +504,8 @@
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
+                                <Button x:Name="ToolsButton" Content="Tool settings" Style="{StaticResource QuietButton}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" />
                             </StackPanel>
                         </Expander>
                     </StackPanel>

@@ -91,6 +91,7 @@ public partial class MainWindow : Window
 
     private void BindButtons()
     {
+        ToolsButton.Click += (_, _) => EditTools();
         ClearLogButton.Click += (_, _) =>
         {
             lock (logLock) pendingLog.Clear();
@@ -693,6 +694,88 @@ public partial class MainWindow : Window
         bool ffprobe = FindTool("ffprobe") is not null;
         ToolStatus.Text = ffmpeg && ffprobe ? "FFmpeg ready" : ffmpeg ? "FFprobe unavailable" : "FFmpeg unavailable";
         ToolStatus.ToolTip = $"FFmpeg: {FindTool("ffmpeg") ?? "Unavailable"}\nFFprobe: {FindTool("ffprobe") ?? "Unavailable"}";
+    }
+
+    private void EditTools()
+    {
+        var dialog = new Window
+        {
+            Title = "Tool locations", Owner = this, Width = 570, SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        dialog.Resources.MergedDictionaries.Add(Resources);
+        dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
+        dialog.SetResourceReference(ForegroundProperty, "TextBrush");
+        dialog.SetResourceReference(FontFamilyProperty, "InterfaceFont");
+        dialog.SetResourceReference(FontSizeProperty, "BodySize");
+        dialog.SourceInitialized += (_, _) => SetTitleBarTheme(dialog);
+        var panel = new StackPanel { Margin = new Thickness(24) };
+        panel.Children.Add(new TextBlock { Text = "Leave these fields empty to use the bundled or automatically detected executables.", TextWrapping = TextWrapping.Wrap });
+
+        TextBox AddTool(string tool, string current)
+        {
+            panel.Children.Add(new TextBlock { Text = tool, Margin = new Thickness(0, 16, 0, 6) });
+            var row = new DockPanel();
+            var browse = new Button { Content = "Browse…", Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(8, 0, 0, 0) };
+            DockPanel.SetDock(browse, Dock.Right);
+            row.Children.Add(browse);
+            var field = new TextBox { Text = current, Padding = new Thickness(7), VerticalContentAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(field, $"{tool} executable path");
+            row.Children.Add(field);
+            browse.Click += (_, _) =>
+            {
+                var picker = new OpenFileDialog { Title = $"Choose {tool}", Filter = "Windows executable|*.exe" };
+                if (picker.ShowDialog(dialog) == true) field.Text = picker.FileName;
+            };
+            panel.Children.Add(row);
+            return field;
+        }
+
+        var ffmpeg = AddTool("FFmpeg", settings.FFmpeg);
+        var ffprobe = AddTool("FFprobe", settings.FFprobe);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
+        var notices = new Button { Content = "Third-party notices", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) };
+        notices.Click += (_, _) => OpenNotices();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
+        var save = new Button { Content = "Save", IsDefault = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
+        actions.Children.Add(notices);
+        actions.Children.Add(cancel);
+        actions.Children.Add(save);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        save.Click += (_, _) =>
+        {
+            var updated = new ToolSettings(ffmpeg.Text.Trim(), ffprobe.Text.Trim());
+            foreach (var (tool, path) in new[] { ("ffmpeg", updated.FFmpeg), ("ffprobe", updated.FFprobe) })
+            {
+                if (path.Length != 0 && MediaProcess.FindExecutable(tool, path) is null)
+                {
+                    MessageBox.Show(dialog, $"The {tool} executable could not be found at that location.", "Tool location", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+            settings = updated;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+                File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ReportError(ex.Message); }
+            UpdateToolStatus();
+            _ = ReadAvailableFormatsAsync();
+            dialog.DialogResult = true;
+        };
+        dialog.ShowDialog();
+    }
+
+    private void OpenNotices()
+    {
+        string directory = Path.Combine(AppContext.BaseDirectory, "tools", "notices");
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(directory) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception ex) { ReportError(ex.Message); }
     }
 
     private sealed record ToolSettings(string FFmpeg = "", string FFprobe = "");
