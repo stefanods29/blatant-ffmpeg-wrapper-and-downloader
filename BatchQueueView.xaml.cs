@@ -100,6 +100,24 @@ public partial class BatchQueueView : UserControl
         items.Add(item);
     }
 
+    internal void ApplyFormats(Func<DownloadKind, IReadOnlyList<MediaProfile>> choices)
+    {
+        if (!CanEdit)
+        {
+            deferredFormats = choices;
+            return;
+        }
+
+        formats = NamedFormats(choices);
+        foreach (var item in items)
+        {
+            item.RefreshFormats(formats);
+            ShowRowFormats(item);
+        }
+        UpdateBulkFormats();
+        OnQueueChanged();
+    }
+
     internal IReadOnlyList<BatchQueueItem> PendingItems() =>
         items.Where(item => item.SelectedFormat is not null && item.State is not (BatchState.Running or BatchState.Complete)).ToArray();
 
@@ -134,6 +152,11 @@ public partial class BatchQueueView : UserControl
 
     private void UpdateRowLayout(double width) => SetValue(CompactRowsPropertyKey, width < 570 * Math.Max(1, FontSize / 13));
 
+    private static Dictionary<DownloadKind, IReadOnlyList<MediaProfile>> NamedFormats(
+        Func<DownloadKind, IReadOnlyList<MediaProfile>> choices) =>
+        Kinds.ToDictionary(kind => kind, kind => (IReadOnlyList<MediaProfile>)choices(kind)
+            .Where(profile => !MediaProfiles.IsCustom(profile)).ToArray());
+
     private void RefreshQueue()
     {
         string source = IsLinkQueue ? "link" : "file";
@@ -155,6 +178,56 @@ public partial class BatchQueueView : UserControl
         UpdateApplyAll();
     }
 
+    private void UpdateAddLinks() => AddLinksButton.IsEnabled = CanEdit && !string.IsNullOrWhiteSpace(LinksInput.Text);
+
+    private void UpdateApplyAll() => ApplyAllButton.IsEnabled = HasItems && BulkFormatBox.SelectedItem is MediaProfile;
+
+    private void UpdateBulkFormats()
+    {
+        if (BulkTypeBox.SelectedItem is not DownloadKind kind) return;
+        var choices = formats[kind];
+        var previous = BulkFormatBox.SelectedItem as MediaProfile;
+        BulkFormatBox.ItemsSource = choices;
+        BulkFormatBox.SelectedItem = previous is not null && choices.Contains(previous) ? previous : choices.FirstOrDefault();
+        BulkFormatBox.IsEnabled = choices.Count > 0;
+        UpdateApplyAll();
+    }
+
+    private void OnQueueChanged() => QueueChanged?.Invoke();
+
+    private void OnRowKindChanged(BatchQueueItem item)
+    {
+        ShowRowFormats(item);
+        OnQueueChanged();
+    }
+
+    private void ShowRowFormats(BatchQueueItem item)
+    {
+        if (QueueItems.ItemContainerGenerator.ContainerFromItem(item) is ContentPresenter { IsLoaded: true, ContentTemplate: { } template } row
+            && template.FindName("RowFormatBox", row) is ComboBox picker)
+            ShowRowFormats(picker, item);
+    }
+
+    private static void ShowRowFormats(ComboBox picker, BatchQueueItem item)
+    {
+        if (!ReferenceEquals(picker.ItemsSource, item.Formats)) picker.ItemsSource = item.Formats;
+        picker.SelectedItem = item.SelectedFormat;
+    }
+
+    private void LoadRowFormats(object sender, RoutedEventArgs args)
+    {
+        if (sender is ComboBox { DataContext: BatchQueueItem item } picker) ShowRowFormats(picker, item);
+    }
+
+    private void ChangeRowFormat(object sender, SelectionChangedEventArgs args)
+    {
+        if (!CanEdit || sender is not ComboBox { DataContext: BatchQueueItem item, SelectedItem: MediaProfile profile }
+            || item.SelectedFormat == profile) return;
+
+        item.ApplyTarget(item.Kind, profile);
+        OnQueueChanged();
+    }
+
     private void RequestSourceInput(object sender, RoutedEventArgs args)
     {
         if (IsLinkQueue) FocusLinkInput();
@@ -164,6 +237,17 @@ public partial class BatchQueueView : UserControl
     private void RequestFolder(object sender, RoutedEventArgs args) => BrowseFolderRequested?.Invoke();
 
     private void RequestSingleMode(object sender, RoutedEventArgs args) => SingleModeRequested?.Invoke();
+
+    private void ApplyToAll(object sender, RoutedEventArgs args)
+    {
+        if (!CanEdit || BulkTypeBox.SelectedItem is not DownloadKind kind || BulkFormatBox.SelectedItem is not MediaProfile profile) return;
+        foreach (var item in items)
+        {
+            item.ApplyTarget(kind, profile);
+            ShowRowFormats(item);
+        }
+        OnQueueChanged();
+    }
 
     private void ClearQueue(object sender, RoutedEventArgs args)
     {
@@ -258,6 +342,32 @@ internal sealed class BatchQueueItem : INotifyPropertyChanged
         BatchState.Complete => "Output path for ",
         _ => "Details for ",
     }) + FileName;
+
+    internal void RefreshFormats(IReadOnlyDictionary<DownloadKind, IReadOnlyList<MediaProfile>> formats)
+    {
+        catalog = formats;
+        ApplyTarget(kind, selectedFormat);
+    }
+
+    internal void ApplyTarget(DownloadKind target, MediaProfile? preferred)
+    {
+        var choices = catalog[target];
+        var next = preferred is not null && choices.Contains(preferred) ? preferred : choices.FirstOrDefault();
+        bool typeChanged = target != kind;
+        bool formatChanged = selectedFormat != next;
+        bool choicesChanged = !Formats.SequenceEqual(choices);
+        kind = target;
+        selectedFormat = next;
+
+        if (choicesChanged)
+        {
+            Formats = choices;
+            Notify(nameof(HasFormats));
+        }
+        if (typeChanged) Notify(nameof(Kind));
+        if (formatChanged) Notify(nameof(FormatName));
+        if (typeChanged || formatChanged) SetResult(BatchState.Ready, null, null);
+    }
 
     internal void ApplyResult(BatchUpdate update) => SetResult(update.State, update.Output, update.Error);
 
