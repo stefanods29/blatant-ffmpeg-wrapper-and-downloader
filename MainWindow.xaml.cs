@@ -34,6 +34,18 @@ public partial class MainWindow : Window
     private (Button Button, FrameworkElement Page, string Title, string Description)[] pages = [];
 
     private bool CanRunToolJob => job is null;
+    private static readonly ReferenceItem[] ReferenceItems =
+    [
+        new("Full option list", ["-h", "full"]), new("Encoders", ["-encoders"]),
+        new("Decoders", ["-decoders"]), new("Filters", ["-filters"]),
+        new("Muxers · output formats", ["-muxers"]), new("Demuxers · input formats", ["-demuxers"]),
+        new("Codecs", ["-codecs"]), new("Protocols", ["-protocols"]),
+        new("Devices", ["-devices"]), new("Hardware accelerators", ["-hwaccels"]),
+        new("Pixel formats", ["-pix_fmts"]), new("Sample formats", ["-sample_fmts"]),
+        new("Channel layouts", ["-layouts"]), new("Bitstream filters", ["-bsfs"]),
+        new("Build configuration", ["-buildconf"]), new("Version", ["-version"]),
+    ];
+
     public MainWindow()
     {
         InitializeComponent();
@@ -50,6 +62,7 @@ public partial class MainWindow : Window
             (DownloadNav, DownloadPage, "Download", "Paste links and choose how to save them."),
             (CommandNav, CommandPage, "Command editor", "Run FFmpeg or FFprobe with your own arguments."),
             (InspectNav, InspectPage, "Media inspector", "Read a file’s streams, metadata, chapters, and container details."),
+            (ReferenceNav, ReferencePage, "FFmpeg reference", "Browse the features and options in your installed build."),
         ];
         foreach (var entry in pages)
         {
@@ -60,6 +73,9 @@ public partial class MainWindow : Window
         InitializeBatch();
         CommandTool.ItemsSource = new[] { "ffmpeg", "ffprobe" };
         CommandTool.SelectedIndex = 0;
+        ReferenceTopic.ItemsSource = ReferenceItems;
+        ReferenceTopic.SelectedIndex = 1;
+
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var downloads = Path.Combine(home, "Downloads");
         DownloadFolder.Text = Directory.Exists(downloads) ? downloads : home;
@@ -135,6 +151,13 @@ public partial class MainWindow : Window
         BrowseInspectInput.Click += (_, _) => ChooseFile(InspectInput);
         InspectRun.Click += async (_, _) => await RunJobAsync("Inspecting media", InspectAsync);
         InspectCopy.Click += (_, _) => CopyText(InspectOutput.Text);
+        ReferenceRun.Click += async (_, _) => await RunJobAsync("Reading FFmpeg reference", ShowReferenceAsync);
+        ReferenceCopy.Click += (_, _) => CopyText(ReferenceOutput.Text);
+        ReferenceToCommand.Click += (_, _) =>
+        {
+            try { OpenCommand("ffmpeg", BuildReferenceArguments()); }
+            catch (FormatException ex) { ReportError(ex.Message); }
+        };
     }
 
     private void ShowPage(FrameworkElement page)
@@ -433,6 +456,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private IReadOnlyList<string> BuildReferenceArguments()
+    {
+        string detail = ReferenceDetail.Text.Trim();
+        if (detail.Length == 0) return ((ReferenceItem)ReferenceTopic.SelectedItem).Arguments;
+        return ["-h", detail];
+    }
+
+    private async Task ShowReferenceAsync(CancellationToken cancellationToken)
+    {
+        var request = new ProcessRequest(RequireTool("ffmpeg"), ["-hide_banner", .. BuildReferenceArguments()]);
+        ReferenceOutput.Clear();
+        var output = new StringBuilder();
+        var error = new StringBuilder();
+        LogCommand(request);
+        var result = await MediaProcess.RunAsync(request, line => output.AppendLine(line), line => error.AppendLine(line), cancellationToken);
+        ReferenceOutput.Text = output.Append(error).ToString();
+        EnsureSuccess(result, "FFmpeg");
+    }
+
     private async Task RunJobAsync(string label, Func<CancellationToken, Task> work)
     {
         if (!CanRunToolJob) return;
@@ -655,4 +697,8 @@ public partial class MainWindow : Window
 
     private sealed record ToolSettings(string FFmpeg = "", string FFprobe = "");
 
+    private sealed record ReferenceItem(string Name, string[] Arguments)
+    {
+        public override string ToString() => Name;
+    }
 }

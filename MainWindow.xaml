@@ -494,6 +494,15 @@
                                             <TextBlock Text="Media info" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                         </StackPanel>
                                     </Button>
+                                    <Button x:Name="ReferenceNav" Style="{StaticResource NavigationButton}" AutomationProperties.Name="FFmpeg reference">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Viewbox Width="16" Height="16" Margin="0,0,10,0">
+                                                <Path Data="M 1,2 L 6,2 L 8,4 L 10,2 L 15,2 L 15,13 L 10,13 L 8,15 L 6,13 L 1,13 Z M 8,4 L 8,15"
+                                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.15" />
+                                            </Viewbox>
+                                            <TextBlock Text="Reference" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </StackPanel>
                         </Expander>
@@ -796,6 +805,38 @@
                     </Border>
                 </ScrollViewer>
 
+                <ScrollViewer x:Name="ReferencePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Style="{StaticResource Card}" Margin="26,0,26,8">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Reference topic" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox x:Name="ReferenceTopic" AutomationProperties.Name="FFmpeg reference topic" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Lookup term (optional)" Style="{StaticResource FieldLabel}" />
+                                    <TextBox x:Name="ReferenceDetail" AutomationProperties.Name="Reference lookup term" ToolTip="For help on one component, enter a value such as encoder=libx264 or filter=scale." />
+                                </StackPanel>
+                                <Button x:Name="ReferenceRun" Grid.Column="3" Content="Look up" Style="{StaticResource PrimaryButton}" VerticalAlignment="Bottom" Margin="10,0,0,0" />
+                            </Grid>
+                            <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="ReferenceCopy" Content="Copy output" Style="{StaticResource QuietButton}" />
+                                    <Button x:Name="ReferenceToCommand" Content="Open in editor" Style="{StaticResource QuietButton}" />
+                                </StackPanel>
+                                <TextBlock Text="Installed FFmpeg output" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox x:Name="ReferenceOutput" Style="{StaticResource CodeField}" Height="252" IsReadOnly="True"
+                                     AutomationProperties.Name="Installed FFmpeg reference output" />
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
             </Grid>
 
             <GridSplitter x:Name="ActivityDivider" Grid.Row="2" Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
