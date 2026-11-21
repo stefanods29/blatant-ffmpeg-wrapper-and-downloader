@@ -33,6 +33,48 @@ internal static class DownloadPipeline
         return saved;
     }
 
+    internal static async Task<BatchResult> RunBatchAsync(string? executable, IReadOnlyList<DownloadRequest> requests,
+        string destination, Action<BatchUpdate> onUpdate, Action<string> log, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        destination = ValidateDestination(destination);
+        int succeeded = 0;
+        int failed = 0;
+
+        for (int index = 0; index < requests.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var request = requests[index];
+            var saved = new List<string>();
+            onUpdate(new(index, BatchState.Running));
+
+            try
+            {
+                await FetchAndSaveAsync(executable, request, destination, saved, log, null, cancellationToken);
+            }
+            catch (Exception exception) when (IsDownloadFailure(exception))
+            {
+                var output = DescribeOutput(saved);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    onUpdate(new(index, BatchState.Canceled, Output: output));
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                string error = RedactLinkSecrets(exception.Message, request.Link);
+                failed++;
+                onUpdate(new(index, BatchState.Failed, output, error));
+                log($"Download {index + 1} failed: {error}");
+                continue;
+            }
+
+            succeeded++;
+            onUpdate(new(index, BatchState.Complete, Output: DescribeOutput(saved)));
+        }
+
+        return new(succeeded, failed);
+    }
+
     private static string ValidateDestination(string destination)
     {
         if (!Directory.Exists(destination))

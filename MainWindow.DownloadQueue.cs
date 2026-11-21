@@ -148,3 +148,31 @@ public partial class MainWindow
         }, cancellationToken);
     }
 
+    private async Task DownloadBatchAsync(CancellationToken cancellationToken)
+    {
+        var rows = DownloadQueueView.PendingItems();
+        if (rows.Count == 0) return;
+        var requests = rows.Select(row => new DownloadRequest(new Uri(row.Source), row.Kind, row.Profile)).ToArray();
+        JobProgress.IsIndeterminate = false;
+
+        void Update(BatchUpdate change)
+        {
+            rows[change.Index].ApplyResult(change);
+            if (change.State == BatchState.Running)
+                SetJobStatus($"Downloading link {change.Index + 1} of {rows.Count}");
+            else if (change.State is BatchState.Complete or BatchState.Failed)
+                JobProgress.Value = 100d * (change.Index + 1) / rows.Count;
+        }
+
+        var result = await DownloadPipeline.RunBatchAsync(FindTool("ffmpeg"), requests, DownloadQueueView.OutputFolder.Trim(), change =>
+        {
+            if (Dispatcher.CheckAccess()) Update(change);
+            else Dispatcher.Invoke(() => Update(change));
+        }, WriteLog, cancellationToken);
+
+        string unit = result.Succeeded == 1 ? "link" : "links";
+        jobCompletion = result.Failed == 0
+            ? $"Downloaded {result.Succeeded} {unit}"
+            : $"Downloaded {result.Succeeded} of {rows.Count} · {result.Failed} failed";
+    }
+}
