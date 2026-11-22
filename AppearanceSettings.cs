@@ -78,6 +78,58 @@ internal sealed record AppearanceSettings
     public bool RememberWindow { get; init; }
     public Dictionary<string, string> Colors { get; init; } = new();
 
+    internal AppearanceSettings Normalize()
+    {
+        var defaults = new AppearanceSettings();
+        var colors = new Dictionary<string, string>();
+        if (Colors is not null)
+        {
+            foreach (var (key, value) in Colors)
+            {
+                var paletteKey = MatchChoice(key, PaletteLabels.Keys);
+                if (paletteKey is not null && TryColor(value?.Trim(), out var color))
+                    colors[paletteKey] = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+            }
+        }
+
+        return this with
+        {
+            Theme = MatchChoice(Theme, Themes) ?? defaults.Theme,
+            UiFont = NormalizeFont(UiFont, defaults.UiFont),
+            CodeFont = NormalizeFont(CodeFont, defaults.CodeFont),
+            TextScale = InRange(TextScale, MinTextScale, MaxTextScale, defaults.TextScale),
+            Density = MatchChoice(Density, Densities) ?? defaults.Density,
+            CornerRadius = InRange(CornerRadius, MinCornerRadius, MaxCornerRadius, defaults.CornerRadius),
+            Navigation = MatchChoice(Navigation, NavigationPositions) ?? defaults.Navigation,
+            NavigationWidth = InRange(NavigationWidth, MinNavigationWidth, MaxNavigationWidth, defaults.NavigationWidth),
+            NavigationOrder = (NavigationOrder ?? []).Select(item => MatchChoice(item, Workspaces)).OfType<string>()
+                .Concat(Workspaces).Distinct(StringComparer.Ordinal).OrderBy(name => !IsPrimaryWorkspace(name)).ToArray(),
+            StartupWorkspace = MatchChoice(StartupWorkspace, StartupWorkspaces) ?? defaults.StartupWorkspace,
+            PreviewPosition = MatchChoice(PreviewPosition, PreviewPositions) ?? defaults.PreviewPosition,
+            PreviewWidth = InRange(PreviewWidth, MinPreviewWidth, MaxPreviewWidth, defaults.PreviewWidth),
+            ActivityPosition = MatchChoice(ActivityPosition, ActivityPositions) ?? defaults.ActivityPosition,
+            ActivityHeight = InRange(ActivityHeight, MinActivityHeight, MaxActivityHeight, defaults.ActivityHeight),
+            Colors = colors
+        };
+    }
+
+    internal static bool IsPrimaryWorkspace(string name) => name is "Convert" or "Download";
+
+    private static string? MatchChoice(string? input, IEnumerable<string> choices)
+    {
+        var candidate = input?.Trim();
+        return choices.FirstOrDefault(choice => string.Equals(choice, candidate, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string NormalizeFont(string? input, string fallback)
+    {
+        var candidate = input?.Trim();
+        return candidate is { Length: > 0 and <= 180 } && !candidate.Any(char.IsControl) ? candidate : fallback;
+    }
+
+    private static double InRange(double value, double minimum, double maximum, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, minimum, maximum) : fallback;
+
     internal static IReadOnlyDictionary<string, Color> GetPalette(string theme, IReadOnlyDictionary<string, Color> studioPalette)
     {
         Func<PaletteEntry, int>? preset = MatchChoice(theme, Themes) switch
