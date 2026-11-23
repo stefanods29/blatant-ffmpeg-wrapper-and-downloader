@@ -11,6 +11,29 @@
             <Setter Property="CornerRadius" Value="{DynamicResource UiRadius}" />
             <Setter Property="Margin" Value="0,0,0,10" />
         </Style>
+        <Style x:Key="PaletteSwatch" TargetType="Button">
+            <Setter Property="Width" Value="37" />
+            <Setter Property="Margin" Value="7,0,0,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusOutline}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource UiRadius}">
+                            <Path Data="M 1,7 L 5,11 L 13,2 M 9,2 L 13,2 L 13,6" Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.3" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource HoverBorderBrush}" />
+                                <Setter TargetName="Surface" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -32,6 +55,13 @@
                             <TextBlock Text="Theme and palette" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock Text="Theme" Style="{DynamicResource FieldLabel}" />
                             <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Theme" />
+                            <Expander x:Name="PaletteExpander" Header="Edit palette" Margin="0,9,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Enter a hex color or choose a swatch to create a custom theme."
+                                               Style="{DynamicResource Caption}" Margin="0,0,0,10" />
+                                    <StackPanel x:Name="PaletteRows" />
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </Border>
 

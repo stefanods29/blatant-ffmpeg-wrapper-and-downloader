@@ -12,8 +12,12 @@ namespace FFmpegStudio;
 
 public partial class AppearanceEditor : UserControl
 {
+    private const string ColorHelp = "Enter six hex digits, such as #77E7BE.";
+    private readonly Dictionary<string, PaletteRow> paletteRows = new(StringComparer.Ordinal);
+    private readonly int[] pickerCustomColors = Enumerable.Repeat(0xFFFFFF, 16).ToArray();
     private IReadOnlyDictionary<string, Color> palette = new Dictionary<string, Color>();
     private AppearanceSettings current = new();
+    private string? displayedTheme;
     private bool synchronizing;
 
     internal event Action<AppearanceSettings>? SettingsChanged;
@@ -24,10 +28,16 @@ public partial class AppearanceEditor : UserControl
 
         ThemeChoice.ItemsSource = AppearanceSettings.Themes;
         WatchChoice(ThemeChoice, EditTheme);
+        foreach (var (key, label) in AppearanceSettings.PaletteLabels)
+        {
+            paletteRows.Add(key, AddPaletteRow(key, label));
+        }
+
     }
 
     internal void ShowSettings(AppearanceSettings settings, IReadOnlyDictionary<string, Color> colors)
     {
+        bool themeChanged = displayedTheme != settings.Theme;
         synchronizing = true;
         try
         {
@@ -35,6 +45,19 @@ public partial class AppearanceEditor : UserControl
             ThemeChoice.SelectedItem = settings.Theme;
             UpdateSectionLayout(ActualWidth);
 
+            foreach (var (key, row) in paletteRows)
+            {
+                if (!colors.TryGetValue(key, out var color)) continue;
+                if (themeChanged || !palette.TryGetValue(key, out var previous) || previous != color)
+                {
+                    row.Swatch.Background = new SolidColorBrush(color);
+                    row.Swatch.Foreground = RelativeLuminance(color) > 0.179 ? Brushes.Black : Brushes.White;
+                    if (!AppearanceSettings.TryColor(row.Input.Text, out var typed) || typed != color)
+                        row.Input.Text = Hex(color);
+                    ShowColorError(row, false);
+                }
+            }
+            displayedTheme = settings.Theme;
             palette = colors;
         }
         finally { synchronizing = false; }
@@ -78,10 +101,145 @@ public partial class AppearanceEditor : UserControl
         SettingsChanged?.Invoke(edited);
     }
 
+    private PaletteRow AddPaletteRow(string key, string label)
+    {
+        var field = new StackPanel { Margin = new Thickness(0, 0, 0, 7) };
+        var caption = new TextBlock { Text = label };
+        caption.SetResourceReference(StyleProperty, "FieldLabel");
+        field.Children.Add(caption);
+
+        var inputRow = new Grid();
+        inputRow.ColumnDefinitions.Add(new ColumnDefinition());
+        inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var input = new TextBox { MaxLength = 7 };
+        AutomationProperties.SetName(input, label + " hex color");
+        AutomationProperties.SetAutomationId(input, "Palette" + key);
+        AutomationProperties.SetHelpText(input, ColorHelp);
+        inputRow.Children.Add(input);
+
+        string chooseColor = "Choose " + label.ToLowerInvariant() + " color";
+        var swatch = new Button { ToolTip = chooseColor };
+        swatch.SetResourceReference(StyleProperty, "PaletteSwatch");
+        AutomationProperties.SetName(swatch, chooseColor);
+        AutomationProperties.SetAutomationId(swatch, "PickPalette" + key);
+        Grid.SetColumn(swatch, 1);
+        inputRow.Children.Add(swatch);
+        field.Children.Add(inputRow);
+
+        var error = new TextBlock { Text = ColorHelp, Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
+        error.SetResourceReference(StyleProperty, "Caption");
+        AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
+        field.Children.Add(error);
+        PaletteRows.Children.Add(field);
+
+        var row = new PaletteRow(input, swatch, error);
+        input.TextChanged += (_, _) => ApplyColor(key, row, showError: false);
+        input.LostKeyboardFocus += (_, _) => ApplyColor(key, row, showError: true);
+        swatch.Click += (_, _) => ChoosePaletteColor(key, input);
+        input.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Key.Enter) return;
+            ApplyColor(key, row, showError: true);
+            args.Handled = true;
+        };
+        return row;
+    }
+
+    private void ApplyColor(string key, PaletteRow row, bool showError)
+    {
+        if (synchronizing) return;
+        if (!AppearanceSettings.TryColor(row.Input.Text, out var color))
+        {
+            if (showError) ShowColorError(row, true);
+            return;
+        }
+
+        ShowColorError(row, false);
+        if (palette.TryGetValue(key, out var previous) && previous == color) return;
+        var colors = SnapshotColors();
+        colors[key] = Hex(color);
+        Emit(current with { Theme = "Custom", Colors = colors });
+    }
+
     private Dictionary<string, string> SnapshotColors() =>
         palette.ToDictionary(item => item.Key, item => Hex(item.Value), StringComparer.Ordinal);
 
     private static string Hex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static void ShowColorError(PaletteRow row, bool invalid)
+    {
+        var visibility = invalid ? Visibility.Visible : Visibility.Collapsed;
+        if (row.Error.Visibility == visibility) return;
+        row.Error.Visibility = visibility;
+        AutomationProperties.SetItemStatus(row.Input, invalid ? "Invalid hex color" : string.Empty);
+        if (invalid) Announce(row.Error);
+    }
+
+    private static double RelativeLuminance(Color color)
+    {
+        static double Linear(byte component)
+        {
+            double channel = component / 255d;
+            return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+    }
+
+    private void ChoosePaletteColor(string key, TextBox input)
+    {
+        if (Window.GetWindow(this) is not Window owner) return;
+        var original = palette.GetValueOrDefault(key, Colors.White);
+        const uint initializeSelection = 0x1;
+        const uint showCustomPicker = 0x2;
+        var pinnedColors = GCHandle.Alloc(pickerCustomColors, GCHandleType.Pinned);
+        try
+        {
+            var dialog = new ColorDialogData
+            {
+                Size = (uint)Marshal.SizeOf<ColorDialogData>(),
+                Owner = new WindowInteropHelper(owner).Handle,
+                SelectedColor = (uint)(original.R | (original.G << 8) | (original.B << 16)),
+                CustomColors = pinnedColors.AddrOfPinnedObject(),
+                Flags = initializeSelection | showCustomPicker
+            };
+            if (ChooseColor(ref dialog))
+            {
+                uint rgb = dialog.SelectedColor;
+                input.Text = Hex(Color.FromRgb((byte)rgb, (byte)(rgb >> 8), (byte)(rgb >> 16)));
+            }
+            else if (CommDlgExtendedError() != 0)
+            {
+                SetFeedback("The Windows color picker could not open. Enter the hex value in the color field.");
+            }
+        }
+        finally { pinnedColors.Free(); }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ColorDialogData
+    {
+        internal uint Size;
+        internal IntPtr Owner;
+        internal IntPtr Instance;
+        internal uint SelectedColor;
+        internal IntPtr CustomColors;
+        internal uint Flags;
+        internal IntPtr CustomData;
+        internal IntPtr Hook;
+        internal IntPtr TemplateName;
+    }
+
+    [DllImport("comdlg32.dll", EntryPoint = "ChooseColorW", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChooseColor(ref ColorDialogData data);
+
+    [DllImport("comdlg32.dll", ExactSpelling = true)]
+    private static extern uint CommDlgExtendedError();
+
+    private static void Announce(FrameworkElement element) =>
+        FrameworkElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs args) => UpdateSectionLayout(args.NewSize.Width);
 
@@ -95,4 +253,5 @@ public partial class AppearanceEditor : UserControl
         SecondaryColumn.Width = stackSections ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
     }
 
+    private sealed record PaletteRow(TextBox Input, Button Swatch, TextBlock Error);
 }
