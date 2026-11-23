@@ -55,6 +55,12 @@ internal sealed record AppearanceSettings
     internal static readonly IReadOnlyDictionary<string, string> PaletteLabels =
         new ReadOnlyDictionary<string, string>(PaletteEntries.ToDictionary(entry => entry.Key, entry => entry.Label));
 
+    private static readonly JsonSerializerOptions ProfileJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true
+    };
+
     public int Version { get; init; } = CurrentVersion;
     public string Theme { get; init; } = "Studio";
     public string UiFont { get; init; } = "Segoe UI";
@@ -129,6 +135,56 @@ internal sealed record AppearanceSettings
 
     private static double InRange(double value, double minimum, double maximum, double fallback) =>
         double.IsFinite(value) ? Math.Clamp(value, minimum, maximum) : fallback;
+
+    internal static AppearanceSettings Load(string path, bool allowMissing = true)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var profile = JsonSerializer.Deserialize<AppearanceSettings>(file, ProfileJson)
+                ?? throw new InvalidDataException("The appearance profile is empty.");
+            profile.CheckVersion();
+            return profile.Normalize();
+        }
+        catch (FileNotFoundException) when (allowMissing) { return new AppearanceSettings(); }
+        catch (DirectoryNotFoundException) when (allowMissing) { return new AppearanceSettings(); }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("The file does not contain a valid appearance profile.", exception);
+        }
+    }
+
+    internal void Save(string path)
+    {
+        CheckVersion();
+        var fullPath = Path.GetFullPath(path);
+        var folder = Path.GetDirectoryName(fullPath)
+            ?? throw new ArgumentException("Choose a file for the appearance profile.", nameof(path));
+        Directory.CreateDirectory(folder);
+        var temporaryPath = Path.Combine(folder, $".appearance-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(file, Normalize(), ProfileJson);
+                file.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporaryPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private void CheckVersion()
+    {
+        if (Version != CurrentVersion)
+            throw new InvalidDataException($"Appearance profile version {Version} is unsupported. This app reads version {CurrentVersion}.");
+    }
 
     internal static IReadOnlyDictionary<string, Color> GetPalette(string theme, IReadOnlyDictionary<string, Color> studioPalette)
     {
