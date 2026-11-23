@@ -21,15 +21,25 @@ public partial class MainWindow
     private readonly string appearancePath = Path.Combine(SettingsDirectory, "appearance.json");
     private readonly DispatcherTimer appearanceSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private AppearanceSettings appearance = new();
+    private IReadOnlyDictionary<string, Color> studioPalette = new Dictionary<string, Color>();
     private bool pendingAppearanceSave;
 
     private void InitializeAppearance()
     {
+        studioPalette = AppearanceSettings.PaletteLabels.Keys.ToDictionary(key => key, key => ((SolidColorBrush)Resources[key]).Color);
         try { appearance = AppearanceSettings.Load(appearancePath); }
         catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog($"Could not load appearance settings. {ex.Message}"); }
 
         AppearancePage.SettingsChanged += UpdateAppearance;
         appearanceSaveTimer.Tick += (_, _) => SaveAppearance();
+        SystemParameters.StaticPropertyChanged += OnContrastChanged;
+        SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
+        Closed += (_, _) =>
+        {
+            SaveAppearance();
+            SystemParameters.StaticPropertyChanged -= OnContrastChanged;
+            SystemEvents.UserPreferenceChanged -= OnSystemThemeChanged;
+        };
 
         ApplyAppearance();
     }
@@ -42,6 +52,67 @@ public partial class MainWindow
         appearanceSaveTimer.Stop();
         appearanceSaveTimer.Start();
     }
+
+    private void ApplyPalette()
+    {
+        string theme = appearance.Theme == "System" ? (WindowsUsesLightTheme() ? "Light" : "Studio") : appearance.Theme;
+        var palette = AppearanceSettings.GetPalette(theme, studioPalette).ToDictionary();
+        if (theme == "Custom")
+        {
+            foreach (var (key, value) in appearance.Colors)
+                if (AppearanceSettings.TryColor(value, out var color)) palette[key] = color;
+        }
+
+        foreach (var (key, color) in palette)
+        {
+            var actual = SystemParameters.HighContrast ? ContrastBrush(key).Color : color;
+            if (Resources[key] is SolidColorBrush existing && existing.Color == actual) continue;
+            var brush = new SolidColorBrush(actual);
+            brush.Freeze();
+            Resources[key] = brush;
+        }
+
+        AppearancePage.ShowSettings(appearance, palette);
+        foreach (Window window in Application.Current.Windows)
+        {
+            if (window == this || window.Owner == this) SetTitleBarTheme(window);
+        }
+    }
+
+    private static SolidColorBrush ContrastBrush(string key) => key switch
+    {
+        "CanvasBrush" or "RailBrush" or "PanelBrush" or "FieldBrush" or "ActiveBrush" or "HoverBrush" => SystemColors.WindowBrush,
+        "AccentBrush" or "AccentHoverBrush" => SystemColors.HighlightBrush,
+        "AccentTextBrush" or "FocusOnAccentBrush" => SystemColors.HighlightTextBrush,
+        _ => SystemColors.WindowTextBrush,
+    };
+
+    private static bool WindowsUsesLightTheme() => Registry.GetValue(
+        @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 1;
+
+    private void OnContrastChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SystemParameters.HighContrast)) Dispatcher.InvokeAsync(ApplyPalette);
+    }
+
+    private void OnSystemThemeChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is UserPreferenceCategory.Color or UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle)
+            Dispatcher.InvokeAsync(ApplyPalette);
+    }
+
+    private void SetTitleBarTheme(Window window)
+    {
+        IntPtr handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+        Color canvas = ((SolidColorBrush)Resources["CanvasBrush"]).Color;
+        double brightness = (0.2126 * canvas.R + 0.7152 * canvas.G + 0.0722 * canvas.B) / 255;
+        int enabled = !SystemParameters.HighContrast && brightness < 0.5 ? 1 : 0;
+        _ = DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
 
     private void SaveAppearance()
     {

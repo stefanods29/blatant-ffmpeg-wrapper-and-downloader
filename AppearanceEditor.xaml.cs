@@ -12,6 +12,7 @@ namespace FFmpegStudio;
 
 public partial class AppearanceEditor : UserControl
 {
+    private IReadOnlyDictionary<string, Color> palette = new Dictionary<string, Color>();
     private AppearanceSettings current = new();
     private bool synchronizing;
 
@@ -21,6 +22,8 @@ public partial class AppearanceEditor : UserControl
     {
         InitializeComponent();
 
+        ThemeChoice.ItemsSource = AppearanceSettings.Themes;
+        WatchChoice(ThemeChoice, EditTheme);
     }
 
     internal void ShowSettings(AppearanceSettings settings, IReadOnlyDictionary<string, Color> colors)
@@ -29,11 +32,21 @@ public partial class AppearanceEditor : UserControl
         try
         {
             current = settings;
+            ThemeChoice.SelectedItem = settings.Theme;
             UpdateSectionLayout(ActualWidth);
 
+            palette = colors;
         }
         finally { synchronizing = false; }
     }
+
+    internal bool FocusThemeChoice() => ThemeChoice.Focus();
+
+    private AppearanceSettings EditTheme(string theme) => current with
+    {
+        Theme = theme,
+        Colors = theme == "Custom" && current.Colors.Count == 0 ? SnapshotColors() : current.Colors
+    };
 
     private void WatchChoice(ComboBox control, Func<string, AppearanceSettings> update)
     {
@@ -64,6 +77,11 @@ public partial class AppearanceEditor : UserControl
         current = edited;
         SettingsChanged?.Invoke(edited);
     }
+
+    private Dictionary<string, string> SnapshotColors() =>
+        palette.ToDictionary(item => item.Key, item => Hex(item.Value), StringComparer.Ordinal);
+
+    private static string Hex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs args) => UpdateSectionLayout(args.NewSize.Width);
 

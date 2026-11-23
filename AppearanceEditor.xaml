@@ -27,6 +27,14 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel>
+                    <Border Style="{StaticResource AppearanceSection}">
+                        <StackPanel>
+                            <TextBlock Text="Theme and palette" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="Theme" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Theme" />
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
 
                 <StackPanel x:Name="SecondarySections" Grid.Column="2">
