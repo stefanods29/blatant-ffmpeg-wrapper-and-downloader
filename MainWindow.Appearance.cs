@@ -27,6 +27,8 @@ public partial class MainWindow
     {
         try { appearance = AppearanceSettings.Load(appearancePath); }
         catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog($"Could not load appearance settings. {ex.Message}"); }
+
+        AppearancePage.SettingsChanged += UpdateAppearance;
         appearanceSaveTimer.Tick += (_, _) => SaveAppearance();
 
         ApplyAppearance();
