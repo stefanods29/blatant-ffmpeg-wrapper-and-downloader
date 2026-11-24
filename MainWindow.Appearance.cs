@@ -56,6 +56,33 @@ public partial class MainWindow
         appearanceSaveTimer.Start();
     }
 
+    private void ApplyAppearance()
+    {
+        ApplyPalette();
+        double scale = appearance.TextScale / 100;
+        double density = appearance.Density switch { "Compact" => -5, "Spacious" => 7, _ => 0 };
+        Resources["InterfaceFont"] = ResolveFont(appearance.UiFont, "Segoe UI");
+        Resources["CodeFont"] = ResolveFont(appearance.CodeFont, "Cascadia Mono, Consolas");
+        Resources["BodySize"] = 13 * scale;
+        Resources["SmallSize"] = 12 * scale;
+        Resources["BrandSize"] = 15 * scale;
+        Resources["TitleSize"] = 27 * scale;
+        Resources["SectionSize"] = 17 * scale;
+        Resources["CaptionLineHeight"] = 18 * scale;
+        Resources["UiRadius"] = new CornerRadius(appearance.CornerRadius);
+        Resources["ButtonHeight"] = Math.Max(25, 34 * scale + density);
+        Resources["InputHeight"] = Math.Max(26, 35 * scale + density);
+        Resources["PrimaryHeight"] = Math.Max(29, 38 * scale + density);
+        Resources["NavigationHeight"] = Math.Max(32, 42 * scale + density);
+        Resources["QuietHeight"] = Math.Max(24, 28 * scale + density);
+        Resources["PanelPadding"] = new Thickness(20 + density, 16 + density, 20 + density, 16 + density);
+        Resources["PreviewPadding"] = new Thickness(18 + density, 16 + density, 18 + density, 16 + density);
+
+    }
+
+    private static FontFamily ResolveFont(string requested, string fallback) =>
+        requested.IndexOfAny([':', '/', '\\', '#']) < 0 ? new FontFamily(requested) : new FontFamily(fallback);
+
     private void ApplyPalette()
     {
         string theme = appearance.Theme == "System" ? (WindowsUsesLightTheme() ? "Light" : "Studio") : appearance.Theme;

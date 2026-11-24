@@ -34,6 +34,62 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="AppearanceTrackButton" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="AppearanceSlider" TargetType="Slider">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="SmallChange" Value="1" />
+            <Setter Property="LargeChange" Value="10" />
+            <Setter Property="TickFrequency" Value="1" />
+            <Setter Property="IsSnapToTickEnabled" Value="True" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusOutline}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid x:Name="SliderSurface" Background="Transparent">
+                            <Border Height="2" Background="{DynamicResource LineBrush}" VerticalAlignment="Center" Margin="7,0" />
+                            <Track x:Name="PART_Track" VerticalAlignment="Center">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource AppearanceTrackButton}" Command="Slider.DecreaseLarge" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource AppearanceTrackButton}" Command="Slider.IncreaseLarge" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="18" Cursor="SizeWE">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="Grip" Background="{DynamicResource AccentBrush}" CornerRadius="2" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Grip" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="SliderSurface" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -89,12 +145,34 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Style="{StaticResource AppearanceSection}">
+                        <StackPanel>
+                            <TextBlock Text="Typography" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=TextScaleSlider, StringFormat={}{0:0}%}" />
+                                <TextBlock Text="Text scale" Style="{DynamicResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <Slider x:Name="TextScaleSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Text scale percentage" Margin="0,2,0,8" />
+                            <TextBlock Text="Interface font" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="UiFontChoice" AutomationProperties.Name="Interface font" Margin="0,0,0,10" />
+                            <TextBlock Text="Command and log font" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="CodeFontChoice" AutomationProperties.Name="Command and log font" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel x:Name="SecondarySections" Grid.Column="2">
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
                             <TextBlock Text="Layout" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="Control density" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="DensityChoice" AutomationProperties.Name="Control density" Margin="0,0,0,10" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=CornerRadiusSlider, StringFormat={}{0:0} px}" />
+                                <TextBlock Text="Corner radius" Style="{DynamicResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <Slider x:Name="CornerRadiusSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Corner radius in pixels" />
+
                         </StackPanel>
                     </Border>
 

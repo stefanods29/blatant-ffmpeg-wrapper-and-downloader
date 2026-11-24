@@ -45,7 +45,20 @@ public partial class AppearanceEditor : UserControl
         InitializeComponent();
 
         ThemeChoice.ItemsSource = AppearanceSettings.Themes;
+        DensityChoice.ItemsSource = AppearanceSettings.Densities;
+        string[] fonts = Fonts.SystemFontFamilies.Select(font => font.Source)
+            .Append(current.UiFont).Append(current.CodeFont)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(font => font, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        UiFontChoice.ItemsSource = fonts;
+        CodeFontChoice.ItemsSource = fonts;
+
         WatchChoice(ThemeChoice, EditTheme);
+        WatchChoice(UiFontChoice, value => current with { UiFont = value });
+        WatchChoice(CodeFontChoice, value => current with { CodeFont = value });
+        WatchChoice(DensityChoice, value => current with { Density = value });
+        WatchRange(TextScaleSlider, AppearanceSettings.MinTextScale, AppearanceSettings.MaxTextScale, value => current with { TextScale = value });
+        WatchRange(CornerRadiusSlider, AppearanceSettings.MinCornerRadius, AppearanceSettings.MaxCornerRadius, value => current with { CornerRadius = value });
         foreach (var (key, label) in AppearanceSettings.PaletteLabels)
         {
             paletteRows.Add(key, AddPaletteRow(key, label));
@@ -65,6 +78,11 @@ public partial class AppearanceEditor : UserControl
         {
             current = settings;
             ThemeChoice.SelectedItem = settings.Theme;
+            SelectFont(UiFontChoice, settings.UiFont);
+            SelectFont(CodeFontChoice, settings.CodeFont);
+            TextScaleSlider.Value = settings.TextScale;
+            DensityChoice.SelectedItem = settings.Density;
+            CornerRadiusSlider.Value = settings.CornerRadius;
             UpdateSectionLayout(ActualWidth);
 
             foreach (var (key, row) in paletteRows)
@@ -129,6 +147,16 @@ public partial class AppearanceEditor : UserControl
     {
         current = edited;
         SettingsChanged?.Invoke(edited);
+    }
+
+    private static void SelectFont(ComboBox control, string font)
+    {
+        if (!control.Items.Contains(font))
+        {
+            control.ItemsSource = control.Items.Cast<string>().Append(font)
+                .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+        control.SelectedItem = font;
     }
 
     private PaletteRow AddPaletteRow(string key, string label)
