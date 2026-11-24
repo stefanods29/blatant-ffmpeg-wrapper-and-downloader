@@ -35,6 +35,7 @@ public partial class MainWindow
         AppearancePage.ExportRequested += ExportAppearance;
         AppearancePage.ResetRequested += ResetAppearance;
         appearanceSaveTimer.Tick += (_, _) => SaveAppearance();
+        ConvertPage.SizeChanged += (_, _) => SetPreviewLayout();
         SystemParameters.StaticPropertyChanged += OnContrastChanged;
         SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
         Closed += (_, _) =>
@@ -79,6 +80,7 @@ public partial class MainWindow
         Resources["PreviewPadding"] = new Thickness(18 + density, 16 + density, 18 + density, 16 + density);
 
         SetNavigationLayout(scale);
+        SetPreviewLayout();
     }
 
     private static FontFamily ResolveFont(string requested, string fallback) =>
@@ -196,6 +198,50 @@ public partial class MainWindow
             group.Children.Remove(button);
             group.Children.Insert(index, button);
         }
+    }
+
+    private void SetPreviewLayout()
+    {
+        string previewPosition = appearance.PreviewPosition;
+        if (previewPosition != "Hidden") lastPreviewPosition = previewPosition;
+        ConvertShowCommand.Content = panelDock is not null || previewPosition == "Hidden" ? "Show command preview" : "Hide command preview";
+        bool hidden = appearance.PreviewPosition == "Hidden" || batchMode;
+        bool left = appearance.PreviewPosition == "Left";
+        double preview = appearance.PreviewWidth;
+        double scale = appearance.TextScale / 100;
+        double width = ConvertPage.ActualWidth;
+        double height = ConvertPage.ActualHeight;
+        bool narrow = width > 0 && width < 480 * Math.Max(1, scale);
+        bool shortPane = height > 0 && height < 180 * scale;
+        bool stack = !hidden && (narrow || shortPane);
+        bool fullWidth = hidden || stack;
+        if (!fullWidth && width > 0)
+            preview = Math.Clamp(preview, 168 * scale / width * 100, 100 - 300 * scale / width * 100);
+
+        ConvertFirstColumn.Width = new GridLength(fullWidth ? 100 : left ? preview : 100 - preview, GridUnitType.Star);
+        ConvertSecondColumn.Width = new GridLength(fullWidth ? 0 : left ? 100 - preview : preview, GridUnitType.Star);
+        ConvertAccessoryRow.Height = stack ? new GridLength(Math.Max(64, Math.Min(105 * scale, height * 0.36))) : GridLength.Auto;
+        Grid.SetColumn(ConvertForm, !fullWidth && left ? 1 : 0);
+        Grid.SetColumn(ConvertCommandPane, fullWidth || left ? 0 : 1);
+        Grid.SetRow(ConvertCommandPane, fullWidth ? 1 : 0);
+        ConvertCommandPane.BorderThickness = fullWidth ? new Thickness(0, 1, 0, 0)
+            : left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+        ConvertCommandPane.Padding = stack ? new Thickness(12, 6, 12, 6) : (Thickness)Resources["PreviewPadding"];
+        ConvertCommandPane.Visibility = VisibleWhen(!hidden);
+        ConvertPreviewTitle.Visibility = VisibleWhen(!fullWidth);
+        ConvertPreview.Visibility = VisibleWhen(!hidden);
+        ConvertPreviewActions.Visibility = VisibleWhen(!hidden);
+        CompactConvertActions.Visibility = VisibleWhen(fullWidth);
+        MoveConvertControl(ConvertRun, fullWidth ? CompactConvertRunHost : ConvertRunHost);
+        MoveConvertControl(ConvertPreviewActions, fullWidth ? CompactConvertPreviewActionsHost : (Grid)ConvertRunHost.Parent);
+        ConvertPreviewActions.Margin = fullWidth ? new Thickness() : new Thickness(-5, 7, 0, 12);
+    }
+
+    private static void MoveConvertControl(FrameworkElement control, Grid destination)
+    {
+        if (control.Parent == destination) return;
+        if (control.Parent is Panel panel) panel.Children.Remove(control);
+        destination.Children.Add(control);
     }
 
     private static Visibility VisibleWhen(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;

@@ -221,6 +221,14 @@
                                 </StackPanel>
                             </Expander>
 
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,11" />
+                            <TextBlock Text="Conversion preview position" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="PreviewPositionChoice" AutomationProperties.Name="Conversion preview position" Margin="0,0,0,10" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=PreviewWidthSlider, StringFormat={}{0:0}%}" />
+                                <TextBlock Text="Preview width" Style="{DynamicResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <Slider x:Name="PreviewWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Preview width percentage" />
                         </StackPanel>
                     </Border>
 

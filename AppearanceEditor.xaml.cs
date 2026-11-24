@@ -47,6 +47,7 @@ public partial class AppearanceEditor : UserControl
         ThemeChoice.ItemsSource = AppearanceSettings.Themes;
         DensityChoice.ItemsSource = AppearanceSettings.Densities;
         NavigationChoice.ItemsSource = AppearanceSettings.NavigationPositions;
+        PreviewPositionChoice.ItemsSource = AppearanceSettings.PreviewPositions;
         string[] fonts = Fonts.SystemFontFamilies.Select(font => font.Source)
             .Append(current.UiFont).Append(current.CodeFont)
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
@@ -59,9 +60,11 @@ public partial class AppearanceEditor : UserControl
         WatchChoice(CodeFontChoice, value => current with { CodeFont = value });
         WatchChoice(DensityChoice, value => current with { Density = value });
         WatchChoice(NavigationChoice, value => current with { Navigation = value });
+        WatchChoice(PreviewPositionChoice, value => current with { PreviewPosition = value });
         WatchRange(TextScaleSlider, AppearanceSettings.MinTextScale, AppearanceSettings.MaxTextScale, value => current with { TextScale = value });
         WatchRange(CornerRadiusSlider, AppearanceSettings.MinCornerRadius, AppearanceSettings.MaxCornerRadius, value => current with { CornerRadius = value });
         WatchRange(NavigationWidthSlider, AppearanceSettings.MinNavigationWidth, AppearanceSettings.MaxNavigationWidth, value => current with { NavigationWidth = value });
+        WatchRange(PreviewWidthSlider, AppearanceSettings.MinPreviewWidth, AppearanceSettings.MaxPreviewWidth, value => current with { PreviewWidth = value });
         WatchCheck(ShowNavigationIconsCheck, value => current with { ShowNavigationIcons = value });
         foreach (var (key, label) in AppearanceSettings.PaletteLabels)
         {
@@ -94,7 +97,10 @@ public partial class AppearanceEditor : UserControl
             NavigationWidthSlider.Value = settings.NavigationWidth;
             ShowNavigationIconsCheck.IsChecked = settings.ShowNavigationIcons;
             ShowNavigationOrder(settings.NavigationOrder);
+            PreviewPositionChoice.SelectedItem = settings.PreviewPosition;
+            PreviewWidthSlider.Value = settings.PreviewWidth;
             NavigationWidthSlider.IsEnabled = settings.Navigation != "Top";
+            PreviewWidthSlider.IsEnabled = settings.PreviewPosition != "Hidden";
             UpdateSectionLayout(ActualWidth);
 
             foreach (var (key, row) in paletteRows)
