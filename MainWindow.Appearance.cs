@@ -78,6 +78,7 @@ public partial class MainWindow
         Resources["PanelPadding"] = new Thickness(20 + density, 16 + density, 20 + density, 16 + density);
         Resources["PreviewPadding"] = new Thickness(18 + density, 16 + density, 18 + density, 16 + density);
 
+        SetNavigationLayout(scale);
     }
 
     private static FontFamily ResolveFont(string requested, string fallback) =>
@@ -143,6 +144,61 @@ public partial class MainWindow
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
+
+    private void SetNavigationLayout(double scale)
+    {
+        bool arranged = panelDock is not null;
+        bool top = arranged
+            ? NavigationRail.ActualWidth > 400 && NavigationRail.ActualHeight is > 0 and < 190
+            : appearance.Navigation == "Top";
+        bool right = appearance.Navigation == "Right";
+        DockPanel.SetDock(NavigationRail, top ? Dock.Top : right ? Dock.Right : Dock.Left);
+        double minimumRail = appearance.ShowNavigationIcons ? 140 + 170 * (scale - 1) : 125 * scale;
+        NavigationRail.Width = arranged || top ? double.NaN : Math.Max(appearance.NavigationWidth, minimumRail);
+        NavigationRail.Padding = top ? new Thickness(14, 8, 14, 8) : new Thickness(16, 24, 16, 18);
+        NavigationRail.BorderThickness = top ? new Thickness(0, 0, 0, 1)
+            : right ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 1, 0);
+        DockPanel.SetDock(NavigationBrand, top ? Dock.Left : Dock.Top);
+        DockPanel.SetDock(NavigationTools, top ? Dock.Right : Dock.Bottom);
+        NavigationBrand.Margin = top ? new Thickness(0, 0, 12, 0) : new Thickness(2, 1, 0, 35);
+        NavigationBrand.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        double railWidth = arranged ? NavigationRail.ActualWidth : NavigationRail.Width;
+        NavigationBrandText.Visibility = VisibleWhen(!top && railWidth >= 160 * scale);
+        NavigationToolsDivider.Visibility = VisibleWhen(!top);
+        ToolStatus.Visibility = VisibleWhen(!top);
+        NavigationTools.Margin = top ? new Thickness(10, 0, 0, 0) : new Thickness(3, 0, 3, 1);
+        NavigationScroll.HorizontalScrollBarVisibility = top ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        NavigationScroll.VerticalScrollBarVisibility = top ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        NavigationButtons.Orientation = top ? Orientation.Horizontal : Orientation.Vertical;
+        AdvancedNavigationButtons.Orientation = top ? Orientation.Horizontal : Orientation.Vertical;
+
+        foreach (var entry in pages)
+        {
+            entry.Button.Margin = top ? new Thickness(0, 0, 5, 0) : new Thickness(0, 0, 0, 5);
+            if (entry.Button.Content is StackPanel content && content.Children[0] is Viewbox icon && content.Children[1] is TextBlock label)
+            {
+                icon.Visibility = VisibleWhen(appearance.ShowNavigationIcons);
+                label.MaxWidth = top ? double.PositiveInfinity
+                    : Math.Max(50, railWidth - (appearance.ShowNavigationIcons ? 92 : 66));
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+            }
+        }
+
+        int primaryIndex = 0;
+        int advancedIndex = 0;
+        foreach (string name in appearance.NavigationOrder)
+        {
+            var button = pages.First(entry => entry.Button.Name == name + "Nav").Button;
+            bool primary = AppearanceSettings.IsPrimaryWorkspace(name);
+            var group = primary ? NavigationButtons : AdvancedNavigationButtons;
+            int index = primary ? primaryIndex++ : advancedIndex++;
+            if (group.Children[index] == button) continue;
+            group.Children.Remove(button);
+            group.Children.Insert(index, button);
+        }
+    }
+
+    private static Visibility VisibleWhen(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void SaveAppearance()
     {

@@ -90,6 +90,29 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="WorkspaceOrderItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusOutline}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Entry" Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Entry" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Entry" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -172,6 +195,31 @@
                                 <TextBlock Text="Corner radius" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
                             <Slider x:Name="CornerRadiusSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Corner radius in pixels" />
+
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,11" />
+                            <TextBlock Text="Navigation position" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="NavigationChoice" AutomationProperties.Name="Navigation position" Margin="0,0,0,10" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=NavigationWidthSlider, StringFormat={}{0:0} px}" />
+                                <TextBlock Text="Navigation width" Style="{DynamicResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <Slider x:Name="NavigationWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Navigation width in pixels" />
+                            <CheckBox x:Name="ShowNavigationIconsCheck" Content="Show navigation icons" Margin="0,7,0,0" />
+                            <Expander Header="Reorder workspaces" Margin="0,7,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Reorder Convert and Download, or change the order within Tools."
+                                               Style="{DynamicResource Caption}" Margin="0,0,0,7" />
+                                    <ListBox x:Name="NavigationOrderList" AutomationProperties.Name="Workspace order"
+                                             ItemContainerStyle="{StaticResource WorkspaceOrderItem}"
+                                             Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource TextBrush}"
+                                             BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" />
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button x:Name="MoveWorkspaceEarlier" Content="Move up" AutomationProperties.Name="Move selected workspace up"
+                                                IsEnabled="False" Margin="0,0,6,0" />
+                                        <Button x:Name="MoveWorkspaceLater" Content="Move down" AutomationProperties.Name="Move selected workspace down" IsEnabled="False" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Expander>
 
                         </StackPanel>
                     </Border>

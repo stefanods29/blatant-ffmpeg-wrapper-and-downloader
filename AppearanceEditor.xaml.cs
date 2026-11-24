@@ -46,6 +46,7 @@ public partial class AppearanceEditor : UserControl
 
         ThemeChoice.ItemsSource = AppearanceSettings.Themes;
         DensityChoice.ItemsSource = AppearanceSettings.Densities;
+        NavigationChoice.ItemsSource = AppearanceSettings.NavigationPositions;
         string[] fonts = Fonts.SystemFontFamilies.Select(font => font.Source)
             .Append(current.UiFont).Append(current.CodeFont)
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
@@ -57,8 +58,11 @@ public partial class AppearanceEditor : UserControl
         WatchChoice(UiFontChoice, value => current with { UiFont = value });
         WatchChoice(CodeFontChoice, value => current with { CodeFont = value });
         WatchChoice(DensityChoice, value => current with { Density = value });
+        WatchChoice(NavigationChoice, value => current with { Navigation = value });
         WatchRange(TextScaleSlider, AppearanceSettings.MinTextScale, AppearanceSettings.MaxTextScale, value => current with { TextScale = value });
         WatchRange(CornerRadiusSlider, AppearanceSettings.MinCornerRadius, AppearanceSettings.MaxCornerRadius, value => current with { CornerRadius = value });
+        WatchRange(NavigationWidthSlider, AppearanceSettings.MinNavigationWidth, AppearanceSettings.MaxNavigationWidth, value => current with { NavigationWidth = value });
+        WatchCheck(ShowNavigationIconsCheck, value => current with { ShowNavigationIcons = value });
         foreach (var (key, label) in AppearanceSettings.PaletteLabels)
         {
             paletteRows.Add(key, AddPaletteRow(key, label));
@@ -68,6 +72,9 @@ public partial class AppearanceEditor : UserControl
         ExportButton.Click += (_, _) => ExportRequested?.Invoke();
         ResetButton.Click += (_, _) => ResetRequested?.Invoke();
         ContrastResetButton.Click += (_, _) => ResetRequested?.Invoke();
+        NavigationOrderList.SelectionChanged += (_, _) => UpdateMoveButtons();
+        MoveWorkspaceEarlier.Click += (_, _) => MoveWorkspace(-1, MoveWorkspaceEarlier);
+        MoveWorkspaceLater.Click += (_, _) => MoveWorkspace(1, MoveWorkspaceLater);
     }
 
     internal void ShowSettings(AppearanceSettings settings, IReadOnlyDictionary<string, Color> colors)
@@ -83,6 +90,11 @@ public partial class AppearanceEditor : UserControl
             TextScaleSlider.Value = settings.TextScale;
             DensityChoice.SelectedItem = settings.Density;
             CornerRadiusSlider.Value = settings.CornerRadius;
+            NavigationChoice.SelectedItem = settings.Navigation;
+            NavigationWidthSlider.Value = settings.NavigationWidth;
+            ShowNavigationIconsCheck.IsChecked = settings.ShowNavigationIcons;
+            ShowNavigationOrder(settings.NavigationOrder);
+            NavigationWidthSlider.IsEnabled = settings.Navigation != "Top";
             UpdateSectionLayout(ActualWidth);
 
             foreach (var (key, row) in paletteRows)
@@ -157,6 +169,42 @@ public partial class AppearanceEditor : UserControl
                 .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
         control.SelectedItem = font;
+    }
+
+    private void ShowNavigationOrder(string[] order)
+    {
+        if (NavigationOrderList.Items.Cast<string>().SequenceEqual(order)) return;
+        var selected = NavigationOrderList.SelectedItem;
+        NavigationOrderList.ItemsSource = order;
+        NavigationOrderList.SelectedItem = selected;
+        UpdateMoveButtons();
+    }
+
+    private void UpdateMoveButtons()
+    {
+        int index = NavigationOrderList.SelectedIndex;
+        MoveWorkspaceEarlier.IsEnabled = CanMoveWorkspace(index, -1);
+        MoveWorkspaceLater.IsEnabled = CanMoveWorkspace(index, 1);
+    }
+
+    private void MoveWorkspace(int offset, Button trigger)
+    {
+        int index = NavigationOrderList.SelectedIndex;
+        int destination = index + offset;
+        if (!CanMoveWorkspace(index, offset)) return;
+        bool restoreFocus = trigger.IsKeyboardFocused;
+        var order = current.NavigationOrder.ToArray();
+        (order[index], order[destination]) = (order[destination], order[index]);
+        Emit(current with { NavigationOrder = order });
+        if (restoreFocus && !trigger.IsEnabled) NavigationOrderList.Focus();
+    }
+
+    private bool CanMoveWorkspace(int index, int offset)
+    {
+        int destination = index + offset;
+        string[] order = current.NavigationOrder;
+        return index >= 0 && index < order.Length && destination >= 0 && destination < order.Length
+            && AppearanceSettings.IsPrimaryWorkspace(order[index]) == AppearanceSettings.IsPrimaryWorkspace(order[destination]);
     }
 
     private PaletteRow AddPaletteRow(string key, string label)
