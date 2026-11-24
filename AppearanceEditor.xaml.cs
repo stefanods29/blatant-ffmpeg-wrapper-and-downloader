@@ -13,6 +13,21 @@ namespace FFmpegStudio;
 public partial class AppearanceEditor : UserControl
 {
     private const string ColorHelp = "Enter six hex digits, such as #77E7BE.";
+    private static readonly (string Foreground, string Background, string Description, double Minimum)[] ContrastChecks =
+    [
+        ("TextBrush", "CanvasBrush", "workspace text", 4.5),
+        ("TextBrush", "PanelBrush", "panel text", 4.5),
+        ("TextBrush", "FieldBrush", "input text", 4.5),
+        ("MutedBrush", "RailBrush", "navigation text", 4.5),
+        ("MutedBrush", "PanelBrush", "secondary text", 4.5),
+        ("AccentBrush", "ActiveBrush", "selected navigation text", 4.5),
+        ("AccentTextBrush", "AccentBrush", "primary button text", 4.5),
+        ("ConsoleTextBrush", "FieldBrush", "log text", 4.5),
+        ("LineBrush", "FieldBrush", "input borders", 3),
+        ("LineBrush", "PanelBrush", "button borders", 3),
+        ("AccentBrush", "PanelBrush", "keyboard focus outline", 3),
+        ("ScrollThumbBrush", "FieldBrush", "scrollbar thumb", 3)
+    ];
     private readonly Dictionary<string, PaletteRow> paletteRows = new(StringComparer.Ordinal);
     private readonly int[] pickerCustomColors = Enumerable.Repeat(0xFFFFFF, 16).ToArray();
     private IReadOnlyDictionary<string, Color> palette = new Dictionary<string, Color>();
@@ -39,6 +54,7 @@ public partial class AppearanceEditor : UserControl
         ImportButton.Click += (_, _) => ImportRequested?.Invoke();
         ExportButton.Click += (_, _) => ExportRequested?.Invoke();
         ResetButton.Click += (_, _) => ResetRequested?.Invoke();
+        ContrastResetButton.Click += (_, _) => ResetRequested?.Invoke();
     }
 
     internal void ShowSettings(AppearanceSettings settings, IReadOnlyDictionary<string, Color> colors)
@@ -65,6 +81,7 @@ public partial class AppearanceEditor : UserControl
             }
             displayedTheme = settings.Theme;
             palette = colors;
+            ShowContrastFeedback(colors);
         }
         finally { synchronizing = false; }
     }
@@ -187,6 +204,33 @@ public partial class AppearanceEditor : UserControl
         row.Error.Visibility = visibility;
         AutomationProperties.SetItemStatus(row.Input, invalid ? "Invalid hex color" : string.Empty);
         if (invalid) Announce(row.Error);
+    }
+
+    private void ShowContrastFeedback(IReadOnlyDictionary<string, Color> colors)
+    {
+        var warnings = new List<string>();
+        if (current.Theme == "Custom")
+        {
+            foreach (var (foreground, background, description, minimum) in ContrastChecks)
+            {
+                if (!colors.TryGetValue(foreground, out var foregroundColor) || !colors.TryGetValue(background, out var backgroundColor)) continue;
+                double first = RelativeLuminance(foregroundColor);
+                double second = RelativeLuminance(backgroundColor);
+                double contrast = (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+                if (contrast < minimum)
+                {
+                    string ratio = (Math.Floor(contrast * 100) / 100).ToString("0.00", CultureInfo.CurrentCulture);
+                    warnings.Add($"{description} ({ratio}:1, target {minimum:0.#}:1)");
+                }
+            }
+        }
+
+        var message = warnings.Count == 0 ? string.Empty : "Low contrast for " + string.Join(", ", warnings.Take(3)) +
+            (warnings.Count > 3 ? $" and {warnings.Count - 3} more." : ".");
+        if (ContrastFeedback.Text == message) return;
+        ContrastFeedback.Text = message;
+        ContrastNotice.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (message.Length > 0) Announce(ContrastFeedback);
     }
 
     private static double RelativeLuminance(Color color)

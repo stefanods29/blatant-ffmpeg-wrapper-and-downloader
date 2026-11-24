@@ -67,6 +67,18 @@
                             <TextBlock Text="Theme and palette" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
                             <TextBlock Text="Theme" Style="{DynamicResource FieldLabel}" />
                             <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Theme" />
+                            <Border x:Name="ContrastNotice" Visibility="Collapsed" Margin="0,9,0,0" Padding="8"
+                                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+                                    BorderBrush="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" BorderThickness="1">
+                                <StackPanel>
+                                    <TextBlock x:Name="ContrastFeedback" Style="{DynamicResource Caption}" AutomationProperties.LiveSetting="Polite"
+                                               Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
+                                    <Button x:Name="ContrastResetButton" Style="{x:Null}" Content="Restore defaults…"
+                                            Foreground="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"
+                                            Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"
+                                            MinHeight="30" Padding="8,0" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
                             <Expander x:Name="PaletteExpander" Header="Edit palette" Margin="0,9,0,0">
                                 <StackPanel>
                                     <TextBlock Text="Enter a hex color or choose a swatch to create a custom theme."
