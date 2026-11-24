@@ -38,6 +38,18 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="26,0,26,8">
+            <Border Style="{StaticResource AppearanceSection}" Padding="12,9,12,5" Background="{DynamicResource RailBrush}">
+                <StackPanel>
+                    <WrapPanel>
+                        <Button x:Name="ImportButton" Content="Import profile…" Margin="0,0,6,4" />
+                        <Button x:Name="ExportButton" Content="Export profile…" Margin="0,0,6,4" />
+                        <Button x:Name="ResetButton" Content="Reset appearance" Margin="0,0,0,4" />
+                    </WrapPanel>
+                    <TextBlock x:Name="Feedback" Style="{DynamicResource Caption}" Margin="0,7,0,0"
+                               AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
             <Grid x:Name="Sections">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />

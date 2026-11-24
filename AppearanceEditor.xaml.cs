@@ -21,6 +21,9 @@ public partial class AppearanceEditor : UserControl
     private bool synchronizing;
 
     internal event Action<AppearanceSettings>? SettingsChanged;
+    internal event Action? ImportRequested;
+    internal event Action? ExportRequested;
+    internal event Action? ResetRequested;
 
     public AppearanceEditor()
     {
@@ -33,6 +36,9 @@ public partial class AppearanceEditor : UserControl
             paletteRows.Add(key, AddPaletteRow(key, label));
         }
 
+        ImportButton.Click += (_, _) => ImportRequested?.Invoke();
+        ExportButton.Click += (_, _) => ExportRequested?.Invoke();
+        ResetButton.Click += (_, _) => ResetRequested?.Invoke();
     }
 
     internal void ShowSettings(AppearanceSettings settings, IReadOnlyDictionary<string, Color> colors)
@@ -61,6 +67,13 @@ public partial class AppearanceEditor : UserControl
             palette = colors;
         }
         finally { synchronizing = false; }
+    }
+
+    internal void SetFeedback(string message)
+    {
+        Feedback.Text = message;
+        Feedback.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        if (Feedback.Visibility == Visibility.Visible) Announce(Feedback);
     }
 
     internal bool FocusThemeChoice() => ThemeChoice.Focus();

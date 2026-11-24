@@ -31,6 +31,9 @@ public partial class MainWindow
         catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog($"Could not load appearance settings. {ex.Message}"); }
 
         AppearancePage.SettingsChanged += UpdateAppearance;
+        AppearancePage.ImportRequested += ImportAppearance;
+        AppearancePage.ExportRequested += ExportAppearance;
+        AppearancePage.ResetRequested += ResetAppearance;
         appearanceSaveTimer.Tick += (_, _) => SaveAppearance();
         SystemParameters.StaticPropertyChanged += OnContrastChanged;
         SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
@@ -124,6 +127,41 @@ public partial class MainWindow
             pendingAppearanceSave = false;
         }
         catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not save appearance settings. {ex.Message}"); }
+    }
+
+    private void ImportAppearance()
+    {
+        var dialog = new OpenFileDialog { Title = "Import appearance profile", Filter = "Appearance profile (*.json)|*.json" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            UpdateAppearance(AppearanceSettings.Load(dialog.FileName, allowMissing: false));
+            AppearancePage.SetFeedback($"Imported {Path.GetFileName(dialog.FileName)}.");
+            SaveAppearance();
+        }
+        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not import the profile. {ex.Message}"); }
+    }
+
+    private void ExportAppearance()
+    {
+        var dialog = new SaveFileDialog { Title = "Export appearance profile", Filter = "Appearance profile (*.json)|*.json",
+            FileName = "blatant ffmpeg wrapper appearance.json" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            appearance.Save(dialog.FileName);
+            AppearancePage.SetFeedback($"Exported {Path.GetFileName(dialog.FileName)}.");
+        }
+        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not export the profile. {ex.Message}"); }
+    }
+
+    private void ResetAppearance()
+    {
+        if (MessageBox.Show(this, "Restore the original colors, typography, and layout?", "Reset appearance",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        UpdateAppearance(new AppearanceSettings());
+        AppearancePage.SetFeedback("Default appearance restored.");
+        SaveAppearance();
     }
 
     private static bool AppearanceFileError(Exception ex) => ex is IOException or UnauthorizedAccessException or InvalidDataException;
