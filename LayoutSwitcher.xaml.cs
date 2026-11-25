@@ -21,12 +21,20 @@ public partial class LayoutSwitcher : UserControl
 
     private bool arranging;
     private bool restoreFocus;
+    private string? active;
+    private string? pendingSaveName;
+
     internal event Action? StartRequested;
     internal event Action? ClassicRequested;
+    internal event Action? UpdateRequested;
+    internal event Action? DeleteRequested;
     internal event Action? ResetRequested;
+    internal event Action<string>? SwitchRequested;
+    internal event Action<string>? SaveRequested;
     internal event Action<string>? PanelRequested;
     internal event Action<string, string>? DockRequested;
 
+    internal string? SelectedLayout => LayoutsList.SelectedItem as string;
 
     public LayoutSwitcher()
     {
@@ -80,6 +88,28 @@ public partial class LayoutSwitcher : UserControl
             CloseFlyout();
             ResetRequested?.Invoke();
         };
+        LayoutsList.SelectionChanged += (_, _) => UpdateSnapshotButtons();
+        LayoutsList.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Key.Enter) return;
+            ApplyLayout();
+            args.Handled = true;
+        };
+        ApplyLayoutButton.Click += (_, _) => ApplyLayout();
+        UpdateLayoutButton.Click += (_, _) => UpdateRequested?.Invoke();
+        DeleteLayoutButton.Click += (_, _) =>
+        {
+            CloseFlyout();
+            DeleteRequested?.Invoke();
+        };
+        NewLayoutName.TextChanged += (_, _) => SaveLayoutButton.IsEnabled = !string.IsNullOrWhiteSpace(NewLayoutName.Text);
+        NewLayoutName.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Key.Enter) return;
+            SaveLayout();
+            args.Handled = true;
+        };
+        SaveLayoutButton.Click += (_, _) => SaveLayout();
         RestorePanelButton.Click += (_, _) =>
         {
             if (PanelChoice.SelectedItem is not PanelOption panel) return;
@@ -101,7 +131,18 @@ public partial class LayoutSwitcher : UserControl
 
     internal void Refresh(IReadOnlyList<string> layouts, string? active, bool arranging)
     {
+        bool activeChanged = !string.Equals(this.active, active, StringComparison.OrdinalIgnoreCase);
+        string? preferred = activeChanged ? active : SelectedLayout ?? active;
+        this.active = active;
         this.arranging = arranging;
+
+        if (!LayoutsList.Items.Cast<string>().SequenceEqual(layouts)) LayoutsList.ItemsSource = layouts;
+        LayoutsList.SelectedItem = layouts.FirstOrDefault(name => string.Equals(name, preferred, StringComparison.OrdinalIgnoreCase))
+            ?? layouts.FirstOrDefault(name => string.Equals(name, active, StringComparison.OrdinalIgnoreCase))
+            ?? layouts.FirstOrDefault();
+        NoLayoutsMessage.Visibility = layouts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SavedLayoutsSection.Visibility = layouts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
         ModeButton.Content = arranging ? "Return to classic" : "Arrange panels";
         ResetDockingButton.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
         DockingSection.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
@@ -111,6 +152,12 @@ public partial class LayoutSwitcher : UserControl
         LayoutGlyph.SetResourceReference(Shape.StrokeProperty, arranging ? "AccentBrush" : "MutedBrush");
         AutomationProperties.SetItemStatus(LayoutsButton, arranging ? "Arrange mode" : "Classic mode");
 
+        if (pendingSaveName is not null)
+        {
+            if (string.Equals(pendingSaveName, active, StringComparison.OrdinalIgnoreCase)) NewLayoutName.Clear();
+            pendingSaveName = null;
+        }
+        UpdateSnapshotButtons();
     }
 
     internal void Message(string message)
@@ -130,6 +177,29 @@ public partial class LayoutSwitcher : UserControl
         if (!LayoutPopup.IsOpen) return;
         restoreFocus = true;
         LayoutPopup.IsOpen = false;
+    }
+
+    private void ApplyLayout()
+    {
+        if (SelectedLayout is not string name) return;
+        CloseFlyout();
+        SwitchRequested?.Invoke(name);
+    }
+
+    private void SaveLayout()
+    {
+        string name = NewLayoutName.Text.Trim();
+        if (name.Length == 0) return;
+        pendingSaveName = name;
+        SaveRequested?.Invoke(name);
+    }
+
+    private void UpdateSnapshotButtons()
+    {
+        bool hasSelection = SelectedLayout is not null;
+        ApplyLayoutButton.IsEnabled = hasSelection;
+        UpdateLayoutButton.IsEnabled = hasSelection && arranging;
+        DeleteLayoutButton.IsEnabled = hasSelection;
     }
 
     private static CustomPopupPlacement[] PlaceFlyout(Size popupSize, Size targetSize, Point offset)

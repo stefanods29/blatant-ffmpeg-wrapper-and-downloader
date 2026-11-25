@@ -18,6 +18,10 @@ public partial class MainWindow
         LayoutsMenu.StartRequested += () => OpenDocking(dockLayouts.Working);
         LayoutsMenu.ClassicRequested += ReturnToClassic;
         LayoutsMenu.ResetRequested += ResetDocking;
+        LayoutsMenu.SwitchRequested += SelectDockLayout;
+        LayoutsMenu.SaveRequested += SaveNamedLayout;
+        LayoutsMenu.UpdateRequested += UpdateNamedLayout;
+        LayoutsMenu.DeleteRequested += DeleteNamedLayout;
         LayoutsMenu.PanelRequested += key => ChangeDock(dock => dock.ShowPanel(key));
         LayoutsMenu.DockRequested += (key, position) => ChangeDock(dock => dock.DockPanel(key, position));
         NavigationRail.SizeChanged += (_, _) =>
@@ -116,6 +120,51 @@ public partial class MainWindow
         dockLayouts.Active = null;
         RefreshDockMenu();
         if (SaveDockState()) LayoutsMenu.Message("Default docking restored.");
+    }
+
+    private void SelectDockLayout(string name)
+    {
+        if (dockLayouts.Read(name) is not { } layout || !OpenDocking(layout)) return;
+        dockLayouts.Active = name;
+        RefreshDockMenu();
+        SaveDockState();
+    }
+
+    private void SaveNamedLayout(string name)
+    {
+        if (panelDock is null && !OpenDocking(dockLayouts.Working)) return;
+        if (dockLayouts.Read(name) is not null && MessageBox.Show(this, $"Replace the saved layout “{name.Trim()}”?", "Save layout",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        WriteNamedLayout(name);
+    }
+
+    private void UpdateNamedLayout()
+    {
+        if (LayoutsMenu.SelectedLayout is { } name && panelDock is not null) WriteNamedLayout(name);
+    }
+
+    private void WriteNamedLayout(string name)
+    {
+        if (panelDock is null) return;
+        try
+        {
+            dockLayouts.Set(name, panelDock.Capture());
+            dockLayouts.Active = name;
+            RefreshDockMenu();
+            if (SaveDockState()) LayoutsMenu.Message($"Saved layout “{dockLayouts.Active}”.");
+        }
+        catch (Exception error) when (DockError(error)) { LayoutError("Could not save the layout", error); }
+    }
+
+    private void DeleteNamedLayout()
+    {
+        if (LayoutsMenu.SelectedLayout is not { } name) return;
+        if (MessageBox.Show(this, $"Delete the saved layout “{name}”?", "Delete layout", MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!dockLayouts.Delete(name)) return;
+        RefreshDockMenu();
+        SaveDockState();
     }
 
     private void ChangeDock(Action<PanelDock> action)
