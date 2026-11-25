@@ -239,6 +239,18 @@
                         </StackPanel>
                     </Border>
 
+                    <Border Style="{StaticResource AppearanceSection}">
+                        <StackPanel>
+                            <TextBlock Text="Behavior" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="Startup workspace" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="StartupWorkspaceChoice" AutomationProperties.Name="Startup workspace" Margin="0,0,0,11" />
+                            <CheckBox x:Name="ShowDescriptionsCheck" Content="Show workspace descriptions" Margin="0,0,0,10" />
+                            <CheckBox x:Name="ShowStatusBarCheck" Content="Show status bar" Margin="0,0,0,10" />
+                            <CheckBox x:Name="WrapLogsCheck" Content="Wrap long log lines" Margin="0,0,0,10" />
+                            <CheckBox x:Name="AutoScrollCheck" Content="Follow the latest log output" Margin="0,0,0,10" />
+                            <CheckBox x:Name="RememberWindowCheck" Content="Remember window size and position" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Grid>
         </StackPanel>

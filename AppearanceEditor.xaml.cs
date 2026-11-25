@@ -47,6 +47,7 @@ public partial class AppearanceEditor : UserControl
         ThemeChoice.ItemsSource = AppearanceSettings.Themes;
         DensityChoice.ItemsSource = AppearanceSettings.Densities;
         NavigationChoice.ItemsSource = AppearanceSettings.NavigationPositions;
+        StartupWorkspaceChoice.ItemsSource = AppearanceSettings.StartupWorkspaces;
         PreviewPositionChoice.ItemsSource = AppearanceSettings.PreviewPositions;
         ActivityPositionChoice.ItemsSource = AppearanceSettings.ActivityPositions;
 
@@ -62,6 +63,7 @@ public partial class AppearanceEditor : UserControl
         WatchChoice(CodeFontChoice, value => current with { CodeFont = value });
         WatchChoice(DensityChoice, value => current with { Density = value });
         WatchChoice(NavigationChoice, value => current with { Navigation = value });
+        WatchChoice(StartupWorkspaceChoice, value => current with { StartupWorkspace = value });
         WatchChoice(PreviewPositionChoice, value => current with { PreviewPosition = value });
         WatchChoice(ActivityPositionChoice, value => current with { ActivityPosition = value });
 
@@ -72,6 +74,12 @@ public partial class AppearanceEditor : UserControl
         WatchRange(ActivityHeightSlider, AppearanceSettings.MinActivityHeight, AppearanceSettings.MaxActivityHeight, value => current with { ActivityHeight = value });
 
         WatchCheck(ShowNavigationIconsCheck, value => current with { ShowNavigationIcons = value });
+        WatchCheck(ShowDescriptionsCheck, value => current with { ShowDescriptions = value });
+        WatchCheck(ShowStatusBarCheck, value => current with { ShowStatusBar = value });
+        WatchCheck(WrapLogsCheck, value => current with { WrapLogs = value });
+        WatchCheck(AutoScrollCheck, value => current with { AutoScroll = value });
+        WatchCheck(RememberWindowCheck, value => current with { RememberWindow = value });
+
         foreach (var (key, label) in AppearanceSettings.PaletteLabels)
         {
             paletteRows.Add(key, AddPaletteRow(key, label));
@@ -103,10 +111,17 @@ public partial class AppearanceEditor : UserControl
             NavigationWidthSlider.Value = settings.NavigationWidth;
             ShowNavigationIconsCheck.IsChecked = settings.ShowNavigationIcons;
             ShowNavigationOrder(settings.NavigationOrder);
+            StartupWorkspaceChoice.SelectedItem = settings.StartupWorkspace;
             PreviewPositionChoice.SelectedItem = settings.PreviewPosition;
             PreviewWidthSlider.Value = settings.PreviewWidth;
             ActivityPositionChoice.SelectedItem = settings.ActivityPosition;
             ActivityHeightSlider.Value = settings.ActivityHeight;
+            ShowDescriptionsCheck.IsChecked = settings.ShowDescriptions;
+            ShowStatusBarCheck.IsChecked = settings.ShowStatusBar;
+            WrapLogsCheck.IsChecked = settings.WrapLogs;
+            AutoScrollCheck.IsChecked = settings.AutoScroll;
+            RememberWindowCheck.IsChecked = settings.RememberWindow;
+
             NavigationWidthSlider.IsEnabled = settings.Navigation != "Top";
             PreviewWidthSlider.IsEnabled = settings.PreviewPosition != "Hidden";
             ActivityHeightSlider.IsEnabled = settings.ActivityPosition != "Hidden";

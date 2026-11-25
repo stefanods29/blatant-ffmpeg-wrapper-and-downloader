@@ -19,6 +19,7 @@ public partial class MainWindow
             ? location : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FFmpegStudio");
 
     private readonly string appearancePath = Path.Combine(SettingsDirectory, "appearance.json");
+    private readonly string workspacePath = Path.Combine(SettingsDirectory, "workspace.json");
     private readonly DispatcherTimer appearanceSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private AppearanceSettings appearance = new();
     private IReadOnlyDictionary<string, Color> studioPalette = new Dictionary<string, Color>();
@@ -54,6 +55,7 @@ public partial class MainWindow
         };
 
         ApplyAppearance();
+        RestoreWorkspace();
     }
 
     private void UpdateAppearance(AppearanceSettings updated)
@@ -90,6 +92,11 @@ public partial class MainWindow
         SetNavigationLayout(scale);
         SetPreviewLayout();
         SetActivityLayout();
+        PageDescription.Visibility = VisibleWhen(appearance.ShowDescriptions);
+        StatusDock.Visibility = VisibleWhen(appearance.ShowStatusBar);
+        ActivityLog.TextWrapping = appearance.WrapLogs ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        ActivityLog.HorizontalScrollBarVisibility = appearance.WrapLogs ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        UpdateHeaderJobControls();
     }
 
     private static FontFamily ResolveFont(string requested, string fallback) =>
@@ -285,6 +292,13 @@ public partial class MainWindow
             UpdateAppearance(appearance with { ActivityHeight = Math.Round(ActivityDock.ActualHeight) });
     }
 
+    private void UpdateHeaderJobControls()
+    {
+        HeaderStopButton.Visibility = VisibleWhen(job is not null && (appearance.ActivityPosition == "Hidden" || panelDock is not null));
+        HeaderStopButton.IsEnabled = StopButton.IsEnabled;
+        HeaderJobStatus.Visibility = VisibleWhen(!appearance.ShowStatusBar && HeaderJobStatus.Text is not ("" or "Ready"));
+    }
+
     private static Visibility VisibleWhen(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void SaveAppearance()
@@ -334,6 +348,49 @@ public partial class MainWindow
         SaveAppearance();
     }
 
+    private void RestoreWorkspace()
+    {
+        WorkspaceState? state = null;
+        try
+        {
+            if (File.Exists(workspacePath)) state = JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllText(workspacePath));
+        }
+        catch (Exception ex) when (AppearanceFileError(ex) || ex is JsonException) { WriteLog($"Could not restore the workspace. {ex.Message}"); }
+
+        string? target = appearance.StartupWorkspace == "Last used" ? state?.Page : appearance.StartupWorkspace;
+        ShowPage(pages.FirstOrDefault(entry => entry.Button.Name == target + "Nav").Page ?? ConvertPage);
+
+        if (!appearance.RememberWindow || state is not { Width: >= 820, Height: >= 620 } previous) return;
+        var desktops = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+            SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        if (!double.IsFinite(previous.Left) || !double.IsFinite(previous.Top) || !double.IsFinite(previous.Width)
+            || !double.IsFinite(previous.Height) || !desktops.Contains(new Point(previous.Left + 80, previous.Top + 30))) return;
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = previous.Left;
+        Top = previous.Top;
+        Width = Math.Min(previous.Width, desktops.Width);
+        Height = Math.Min(previous.Height, desktops.Height);
+        WindowState = previous.Maximized ? WindowState.Maximized : WindowState.Normal;
+    }
+
+    private void SaveWorkspace()
+    {
+        var current = pages.FirstOrDefault(entry => entry.Page.Visibility == Visibility.Visible);
+        string name = current.Button is { } button ? button.Name[..^3] : "Convert";
+        var bounds = RestoreBounds;
+        var state = appearance.RememberWindow && !bounds.IsEmpty
+            ? new WorkspaceState(name, bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized)
+            : new WorkspaceState(name, 0, 0, 0, 0, false);
+        try
+        {
+            Directory.CreateDirectory(SettingsDirectory);
+            File.WriteAllText(workspacePath, JsonSerializer.Serialize(state));
+        }
+        catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog(ex.Message); }
+    }
+
     private static bool AppearanceFileError(Exception ex) => ex is IOException or UnauthorizedAccessException or InvalidDataException;
 
+    private sealed record WorkspaceState(string Page, double Left, double Top, double Width, double Height, bool Maximized);
 }
