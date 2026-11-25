@@ -56,6 +56,17 @@ public partial class MainWindow
             }
         }
 
+        bool restored = true;
+        if (!string.IsNullOrEmpty(layout))
+        {
+            try { panelDock.Restore(layout); }
+            catch (Exception error) when (DockError(error))
+            {
+                LayoutError("Could not open the saved arrangement", error);
+                restored = false;
+            }
+        }
+
         dockLayouts.Arranging = true;
         DockingHint.Visibility = Visibility.Visible;
         RefreshDockMenu();

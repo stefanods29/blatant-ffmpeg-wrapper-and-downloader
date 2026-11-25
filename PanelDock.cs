@@ -15,6 +15,8 @@ namespace FFmpegStudio;
 
 internal sealed class PanelDock : IDisposable
 {
+    private const int MaxLayoutCharacters = 128 * 1024;
+
     private readonly DockingManager manager = new() { AllowMixedOrientation = true, AllowDetachedWindows = false };
     private readonly Dictionary<string, DockedView> panels;
     private readonly AppearanceSettings appearance;
@@ -46,6 +48,7 @@ internal sealed class PanelDock : IDisposable
     }
 
     internal FrameworkElement View => manager;
+    internal IEnumerable<string> PanelKeys => panels.Keys;
 
     private static DockedView CreateView(string title, FrameworkElement element, ResourceDictionary resources)
     {
@@ -163,6 +166,87 @@ internal sealed class PanelDock : IDisposable
         double navigationWidth = appearance.Navigation == "Top" ? 0 : appearance.NavigationWidth;
         double formWidth = 375 * Math.Max(1, appearance.TextScale / 100);
         return Math.Min(170 + appearance.PreviewWidth * 4, Math.Max(140, available - navigationWidth - formWidth - 30));
+    }
+
+    internal string Capture()
+    {
+        using var writer = new StringWriter(CultureInfo.InvariantCulture);
+        new XmlLayoutSerializer(manager).Serialize(writer);
+        string layout = writer.ToString();
+        ValidateLayout(layout);
+        return layout;
+    }
+
+    internal void Restore(string layout)
+    {
+        ValidateLayout(layout);
+        var formerLayout = manager.Layout;
+        var serializer = new XmlLayoutSerializer(manager);
+        serializer.LayoutSerializationCallback += (_, args) =>
+        {
+            if (args.Model is not LayoutAnchorable model || !panels.TryGetValue(model.ContentId, out var panel))
+                throw new InvalidDataException("The dock layout contains an unrecognized panel.");
+            ApplyPanelRules(model, model.ContentId);
+            args.Content = panel.Host;
+        };
+
+        try
+        {
+            using var reader = new StringReader(layout);
+            serializer.Deserialize(reader);
+            foreach (string key in PanelKeys) _ = FindPanel(key);
+            var workspace = FindPanel("workspace");
+            if (workspace.IsHidden || workspace.IsAutoHidden)
+                Activate(workspace);
+            else if (manager.Layout.ActiveContent is null)
+            {
+                var selected = manager.Layout.Descendents().OfType<LayoutAnchorable>()
+                    .Where(item => item.IsSelected && item.IsVisible && !item.IsAutoHidden)
+                    .OrderByDescending(item => item.LastActivationTimeStamp)
+                    .FirstOrDefault();
+                Activate(selected ?? workspace);
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException or ArgumentException or XmlException)
+        {
+            if (manager.Layout != formerLayout) manager.Layout = formerLayout;
+            throw new InvalidDataException("The dock layout could not be restored.", exception);
+        }
+    }
+
+    private void ValidateLayout(string layout)
+    {
+        if (string.IsNullOrWhiteSpace(layout) || layout.Length > MaxLayoutCharacters)
+            throw new InvalidDataException("The dock layout is empty or exceeds the supported size.");
+
+        XDocument document;
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
+            MaxCharactersInDocument = MaxLayoutCharacters };
+        try
+        {
+            using var text = new StringReader(layout);
+            using var reader = XmlReader.Create(text, settings);
+            document = XDocument.Load(reader);
+        }
+        catch (XmlException exception)
+        {
+            throw new InvalidDataException("The dock layout must contain valid XML.", exception);
+        }
+
+        if (document.Root?.Name != "LayoutRoot" || document.Descendants().Any(item => item.Ancestors().Skip(32).Any()))
+            throw new InvalidDataException("The dock layout structure is unsupported.");
+
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in document.Descendants())
+        {
+            if (item.Name == "LayoutDocument") throw new InvalidDataException("The dock layout contains an unexpected document.");
+            if (item.Name != "LayoutAnchorable") continue;
+            string? key = (string?)item.Attribute("ContentId");
+            if (key is null || !panels.ContainsKey(key) || !found.Add(key))
+                throw new InvalidDataException("The dock layout contains an unknown or duplicate panel.");
+        }
+
+        if (found.Count != panels.Count) throw new InvalidDataException("The dock layout is missing a required panel.");
     }
 
     public void Dispose()
