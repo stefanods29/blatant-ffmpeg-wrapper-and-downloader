@@ -35,6 +35,14 @@ public partial class MainWindow
         AppearancePage.ExportRequested += ExportAppearance;
         AppearancePage.ResetRequested += ResetAppearance;
         appearanceSaveTimer.Tick += (_, _) => SaveAppearance();
+        ActivityDivider.DragCompleted += (_, _) => Dispatcher.InvokeAsync(SaveActivityHeight, DispatcherPriority.Loaded);
+        ActivityDivider.KeyUp += (_, e) =>
+        {
+            if (e.Key is Key.Up or Key.Down) SaveActivityHeight();
+        };
+        WorkArea.SizeChanged += (_, _) => SetActivityLayout();
+        WorkspaceHeader.SizeChanged += (_, _) => SetActivityLayout();
+        StatusDock.SizeChanged += (_, _) => SetActivityLayout();
         ConvertPage.SizeChanged += (_, _) => SetPreviewLayout();
         SystemParameters.StaticPropertyChanged += OnContrastChanged;
         SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
@@ -81,6 +89,7 @@ public partial class MainWindow
 
         SetNavigationLayout(scale);
         SetPreviewLayout();
+        SetActivityLayout();
     }
 
     private static FontFamily ResolveFont(string requested, string fallback) =>
@@ -242,6 +251,38 @@ public partial class MainWindow
         if (control.Parent == destination) return;
         if (control.Parent is Panel panel) panel.Children.Remove(control);
         destination.Children.Add(control);
+    }
+
+    private void SetActivityLayout()
+    {
+        bool top = appearance.ActivityPosition == "Top";
+        bool hidden = appearance.ActivityPosition == "Hidden";
+        Grid.SetRow(Workspaces, top ? 3 : 1);
+        Grid.SetRow(ActivityDock, top ? 1 : 3);
+        var activity = top ? UpperWorkRow : LowerWorkRow;
+        var workspace = top ? LowerWorkRow : UpperWorkRow;
+        double scale = appearance.TextScale / 100;
+        double header = Math.Max(WorkspaceHeader.ActualHeight, (appearance.ShowDescriptions ? 66 : 40) * scale) + 39;
+        double status = appearance.ShowStatusBar ? Math.Max(StatusDock.ActualHeight, 34) : 0;
+        double client = WorkArea.ActualHeight > 0 ? WorkArea.ActualHeight : Height - 40;
+        double maxActivity = client - header - status - 8 - Math.Max(300, 200 * scale);
+        workspace.MaxHeight = double.PositiveInfinity;
+        workspace.MinHeight = 0;
+        workspace.Height = new GridLength(1, GridUnitType.Star);
+        activity.MinHeight = hidden ? 0 : AppearanceSettings.MinActivityHeight;
+        activity.MaxHeight = hidden ? 0 : Math.Clamp(maxActivity,
+            AppearanceSettings.MinActivityHeight, AppearanceSettings.MaxActivityHeight);
+        activity.Height = new GridLength(hidden ? 0 : Math.Min(activity.MaxHeight, appearance.ActivityHeight));
+        ActivityDock.Visibility = VisibleWhen(!hidden);
+        ActivityDivider.Visibility = VisibleWhen(!hidden);
+        ActivityDividerRow.Height = new GridLength(hidden ? 0 : 8);
+        ActivityDock.BorderThickness = top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
+    }
+
+    private void SaveActivityHeight()
+    {
+        if (ActivityDock.IsVisible && ActivityDock.ActualHeight >= AppearanceSettings.MinActivityHeight)
+            UpdateAppearance(appearance with { ActivityHeight = Math.Round(ActivityDock.ActualHeight) });
     }
 
     private static Visibility VisibleWhen(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;

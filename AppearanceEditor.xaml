@@ -229,6 +229,13 @@
                                 <TextBlock Text="Preview width" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
                             <Slider x:Name="PreviewWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Preview width percentage" />
+                            <TextBlock Text="Activity log position" Style="{DynamicResource FieldLabel}" Margin="0,8,0,7" />
+                            <ComboBox x:Name="ActivityPositionChoice" AutomationProperties.Name="Activity log position" Margin="0,0,0,10" />
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=ActivityHeightSlider, StringFormat={}{0:0} px}" />
+                                <TextBlock Text="Activity log height" Style="{DynamicResource FieldLabel}" Margin="0" />
+                            </DockPanel>
+                            <Slider x:Name="ActivityHeightSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Activity log height in pixels" />
                         </StackPanel>
                     </Border>
 
