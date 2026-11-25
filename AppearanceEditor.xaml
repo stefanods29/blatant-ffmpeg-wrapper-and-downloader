@@ -188,6 +188,8 @@
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
                             <TextBlock Text="Layout" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock x:Name="DockingLayoutNote" Text="Use Layouts to arrange the live panels. These placement settings define the classic layout and reset defaults."
+                                       Style="{DynamicResource Caption}" Margin="0,0,0,12" Visibility="Collapsed" />
                             <TextBlock Text="Control density" Style="{DynamicResource FieldLabel}" />
                             <ComboBox x:Name="DensityChoice" AutomationProperties.Name="Control density" Margin="0,0,0,10" />
                             <DockPanel>

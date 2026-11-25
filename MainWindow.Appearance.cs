@@ -92,6 +92,7 @@ public partial class MainWindow
         SetNavigationLayout(scale);
         SetPreviewLayout();
         SetActivityLayout();
+        AppearancePage.SetDockingMode(panelDock is not null);
         PageDescription.Visibility = VisibleWhen(appearance.ShowDescriptions);
         StatusDock.Visibility = VisibleWhen(appearance.ShowStatusBar);
         ActivityLog.TextWrapping = appearance.WrapLogs ? TextWrapping.Wrap : TextWrapping.NoWrap;
@@ -221,6 +222,25 @@ public partial class MainWindow
         string previewPosition = appearance.PreviewPosition;
         if (previewPosition != "Hidden") lastPreviewPosition = previewPosition;
         ConvertShowCommand.Content = panelDock is not null || previewPosition == "Hidden" ? "Show command preview" : "Hide command preview";
+        if (panelDock is not null)
+        {
+            ConvertFirstColumn.Width = new GridLength(1, GridUnitType.Star);
+            ConvertSecondColumn.Width = new GridLength(0);
+            ConvertAccessoryRow.Height = GridLength.Auto;
+            Grid.SetColumn(ConvertForm, 0);
+            CompactConvertActions.Visibility = Visibility.Visible;
+            MoveConvertControl(ConvertRun, CompactConvertRunHost);
+            MoveConvertControl(ConvertPreviewActions, (Grid)ConvertRunHost.Parent);
+            ConvertPreviewActions.Margin = new Thickness(-5, 7, 0, 0);
+            ConvertCommandPane.Padding = new Thickness(12);
+            ConvertCommandPane.BorderThickness = new Thickness(0);
+            ConvertCommandPane.Visibility = Visibility.Visible;
+            ConvertPreviewTitle.Visibility = Visibility.Collapsed;
+            ConvertPreview.Visibility = Visibility.Visible;
+            ConvertPreviewActions.Visibility = VisibleWhen(!batchMode);
+            return;
+        }
+
         bool hidden = appearance.PreviewPosition == "Hidden" || batchMode;
         bool left = appearance.PreviewPosition == "Left";
         double preview = appearance.PreviewWidth;
@@ -262,6 +282,13 @@ public partial class MainWindow
 
     private void SetActivityLayout()
     {
+        if (panelDock is not null)
+        {
+            ActivityDock.Visibility = Visibility.Visible;
+            ActivityDock.BorderThickness = new Thickness(0);
+            return;
+        }
+
         bool top = appearance.ActivityPosition == "Top";
         bool hidden = appearance.ActivityPosition == "Hidden";
         Grid.SetRow(Workspaces, top ? 3 : 1);

@@ -155,6 +155,9 @@ public partial class AppearanceEditor : UserControl
 
     internal bool FocusThemeChoice() => ThemeChoice.Focus();
 
+    internal void SetDockingMode(bool enabled) =>
+        DockingLayoutNote.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
     private AppearanceSettings EditTheme(string theme) => current with
     {
         Theme = theme,
