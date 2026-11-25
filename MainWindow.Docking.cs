@@ -12,6 +12,15 @@ public partial class MainWindow
     private readonly DockPanel dockWorkspaceContent = new();
     private DockLayouts dockLayouts = new();
     private PanelDock? panelDock;
+    private void InitializeDockLayouts()
+    {
+        AutomationProperties.SetAcceleratorKey(LayoutsMenu, "Ctrl+L");
+        LayoutsMenu.StartRequested += () => OpenDocking(dockLayouts.Working);
+        LayoutsMenu.ClassicRequested += ReturnToClassic;
+        LayoutsMenu.ResetRequested += ResetDocking;
+        RefreshDockMenu();
+    }
+
     private bool OpenDocking(string? layout)
     {
         if (panelDock is null)
@@ -46,6 +55,16 @@ public partial class MainWindow
         return restored;
     }
 
+    private void ReturnToClassic()
+    {
+        if (panelDock is null) return;
+        SaveDockState();
+        CloseDockHost();
+        dockLayouts.Arranging = false;
+        RefreshDockMenu();
+        SaveDockState();
+    }
+
     private void CloseDockHost()
     {
         DockHost.Children.Clear();
@@ -70,5 +89,27 @@ public partial class MainWindow
         if (element.Parent is Panel previous) previous.Children.Remove(element);
         destination.Children.Add(element);
     }
+
+    private void ResetDocking()
+    {
+        if (panelDock is null) return;
+        CloseDockHost();
+        if (!OpenDocking(null)) return;
+        dockLayouts.Active = null;
+        RefreshDockMenu();
+        if (SaveDockState()) LayoutsMenu.Message("Default docking restored.");
+    }
+
+    private void RefreshDockMenu() => LayoutsMenu.Refresh(dockLayouts.Names, dockLayouts.Active, panelDock is not null);
+
+    private void LayoutError(string action, Exception error)
+    {
+        string message = $"{action}. {error.Message}";
+        LayoutsMenu.Message(message);
+        WriteLog(message);
+    }
+
+    private static bool DockError(Exception error) => AppearanceFileError(error)
+        || error is ArgumentException or InvalidOperationException or System.Xml.XmlException;
 
 }
