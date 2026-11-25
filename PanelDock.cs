@@ -82,6 +82,43 @@ internal sealed class PanelDock : IDisposable
         .FirstOrDefault(panel => panel.ContentId == key)
         ?? throw new ArgumentException($"Unknown dock panel: {key}", nameof(key));
 
+    internal void ShowPanel(string key) => Activate(FindPanel(key));
+
+    private void Activate(LayoutAnchorable panel)
+    {
+        if (panel.IsHidden) panel.Show();
+        if (panel.IsAutoHidden) panel.ToggleAutoHide();
+        panel.IsSelected = true;
+        panel.IsActive = true;
+        if (panel.FindParent<LayoutFloatingWindow>() is { } floating)
+            manager.FloatingWindows.FirstOrDefault(window => window.Model == floating)?.Activate();
+    }
+
+    internal void DockPanel(string key, string position)
+    {
+        if (position is not ("Left" or "Right" or "Top" or "Bottom" or "Float" or "Center"))
+            throw new ArgumentException($"Unknown dock position: {position}", nameof(position));
+
+        var panel = FindPanel(key);
+        if (position == "Float")
+        {
+            Activate(panel);
+            if (!panel.IsFloating) panel.Float();
+            return;
+        }
+
+        if (position == "Center")
+        {
+            if (panel.IsHidden || panel.IsAutoHidden) Activate(panel);
+            panel.DockAsDocument();
+            return;
+        }
+
+        AddAtEdge(panel, position);
+        manager.Layout.CollectGarbage();
+        Activate(panel);
+    }
+
     private void AddAtEdge(LayoutAnchorable panel, string position)
     {
         bool horizontal = position is "Left" or "Right";

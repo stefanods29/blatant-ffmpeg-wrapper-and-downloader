@@ -11,17 +11,29 @@ namespace FFmpegStudio;
 
 public partial class LayoutSwitcher : UserControl
 {
+    private static readonly PanelOption[] Panels =
+    [
+        new("navigation", "Navigation"),
+        new("workspace", "Workspace"),
+        new("preview", "Command preview"),
+        new("activity", "Activity log"),
+    ];
+
     private bool arranging;
     private bool restoreFocus;
     internal event Action? StartRequested;
     internal event Action? ClassicRequested;
     internal event Action? ResetRequested;
+    internal event Action<string>? PanelRequested;
+    internal event Action<string, string>? DockRequested;
 
 
     public LayoutSwitcher()
     {
         InitializeComponent();
 
+        PanelChoice.ItemsSource = Panels;
+        PanelChoice.SelectedIndex = 0;
         LayoutPopup.CustomPopupPlacementCallback = PlaceFlyout;
         LayoutsButton.Click += (_, _) =>
         {
@@ -68,6 +80,22 @@ public partial class LayoutSwitcher : UserControl
             CloseFlyout();
             ResetRequested?.Invoke();
         };
+        RestorePanelButton.Click += (_, _) =>
+        {
+            if (PanelChoice.SelectedItem is not PanelOption panel) return;
+            CloseFlyout();
+            PanelRequested?.Invoke(panel.Id);
+        };
+        foreach (Button button in new[] { DockLeftButton, DockRightButton, DockTopButton, DockBottomButton, DockCenterButton, FloatPanelButton })
+        {
+            button.Click += (_, _) =>
+            {
+                if (PanelChoice.SelectedItem is not PanelOption panel || button.Tag is not string position) return;
+                CloseFlyout();
+                DockRequested?.Invoke(panel.Id, position);
+            };
+        }
+
         Refresh([], null, false);
     }
 
@@ -76,6 +104,7 @@ public partial class LayoutSwitcher : UserControl
         this.arranging = arranging;
         ModeButton.Content = arranging ? "Return to classic" : "Arrange panels";
         ResetDockingButton.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
+        DockingSection.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
         ModeSummary.Text = arranging
             ? (active is null ? "Drag panel tabs to dock or float them." : $"Working from {active}. Drag panel tabs to dock or float them.")
             : "Using the classic workspace layout.";
@@ -113,4 +142,8 @@ public partial class LayoutSwitcher : UserControl
         ];
     }
 
+    private sealed record PanelOption(string Id, string Label)
+    {
+        public override string ToString() => Label;
+    }
 }

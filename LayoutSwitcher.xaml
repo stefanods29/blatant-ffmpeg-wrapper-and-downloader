@@ -41,6 +41,21 @@
                                 <Button x:Name="ResetDockingButton" Content="Reset docking" Margin="0,0,0,4" Visibility="Collapsed" />
                             </WrapPanel>
 
+                            <StackPanel x:Name="DockingSection" Visibility="Collapsed">
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,13,0,12" />
+                                <TextBlock Text="Move or restore a panel" Style="{DynamicResource FieldLabel}" />
+                                <ComboBox x:Name="PanelChoice" AutomationProperties.Name="Panel to move or restore" />
+                                <WrapPanel Margin="0,7,0,0">
+                                    <Button x:Name="DockLeftButton" Content="Left" Tag="Left" AutomationProperties.Name="Dock selected panel left" Margin="0,0,6,4" />
+                                    <Button x:Name="DockRightButton" Content="Right" Tag="Right" AutomationProperties.Name="Dock selected panel right" Margin="0,0,6,4" />
+                                    <Button x:Name="DockTopButton" Content="Top" Tag="Top" AutomationProperties.Name="Dock selected panel at the top" Margin="0,0,6,4" />
+                                    <Button x:Name="DockBottomButton" Content="Bottom" Tag="Bottom" AutomationProperties.Name="Dock selected panel at the bottom" Margin="0,0,6,4" />
+                                    <Button x:Name="DockCenterButton" Content="Center tab" Tag="Center" AutomationProperties.Name="Dock selected panel as a center tab" Margin="0,0,6,4" />
+                                    <Button x:Name="FloatPanelButton" Content="Float" Tag="Float" AutomationProperties.Name="Float selected panel" Margin="0,0,6,4" />
+                                    <Button x:Name="RestorePanelButton" Content="Restore" AutomationProperties.Name="Restore selected panel" Margin="0,0,0,4" />
+                                </WrapPanel>
+                            </StackPanel>
+
                         </StackPanel>
                     </ScrollViewer>
                     <TextBlock x:Name="LayoutFeedback" Grid.Row="1" Style="{DynamicResource Caption}" Margin="0,8,0,0"

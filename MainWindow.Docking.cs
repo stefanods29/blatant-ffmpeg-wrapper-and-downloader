@@ -18,6 +18,13 @@ public partial class MainWindow
         LayoutsMenu.StartRequested += () => OpenDocking(dockLayouts.Working);
         LayoutsMenu.ClassicRequested += ReturnToClassic;
         LayoutsMenu.ResetRequested += ResetDocking;
+        LayoutsMenu.PanelRequested += key => ChangeDock(dock => dock.ShowPanel(key));
+        LayoutsMenu.DockRequested += (key, position) => ChangeDock(dock => dock.DockPanel(key, position));
+        NavigationRail.SizeChanged += (_, _) =>
+        {
+            if (panelDock is not null) SetNavigationLayout(appearance.TextScale / 100);
+        };
+
         RefreshDockMenu();
     }
 
@@ -98,6 +105,13 @@ public partial class MainWindow
         dockLayouts.Active = null;
         RefreshDockMenu();
         if (SaveDockState()) LayoutsMenu.Message("Default docking restored.");
+    }
+
+    private void ChangeDock(Action<PanelDock> action)
+    {
+        if (panelDock is not { } dock) return;
+        try { action(dock); }
+        catch (Exception error) when (DockError(error)) { LayoutError("Could not move the panel", error); }
     }
 
     private void RefreshDockMenu() => LayoutsMenu.Refresh(dockLayouts.Names, dockLayouts.Active, panelDock is not null);
