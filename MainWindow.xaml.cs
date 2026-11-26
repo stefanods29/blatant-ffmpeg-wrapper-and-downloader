@@ -85,6 +85,7 @@ public partial class MainWindow : Window
 
         BindButtons();
         BindFormatChoices();
+        BindKeyboardShortcuts();
         LoadSettings();
         InitializeAppearance();
         InitializeDockLayouts();
@@ -163,6 +164,68 @@ public partial class MainWindow : Window
             try { OpenCommand("ffmpeg", BuildReferenceArguments()); }
             catch (FormatException ex) { ReportError(ex.Message); }
         };
+    }
+
+    private void BindKeyboardShortcuts()
+    {
+        FrameworkElement[] firstFields = [ConvertInput, DownloadUrl, CommandArguments, InspectInput, ReferenceDetail, AppearanceNav];
+        Button?[] runActions = [ConvertRun, DownloadRun, CommandRun, InspectRun, ReferenceRun, null];
+        for (int i = 0; i < pages.Length; i++)
+        {
+            string key = $"Ctrl+{i + 1}";
+            AutomationProperties.SetAcceleratorKey(pages[i].Button, key);
+            pages[i].Button.ToolTip = $"{pages[i].Title} ({key})";
+            if (runActions[i] is { } run)
+            {
+                AutomationProperties.SetAcceleratorKey(run, "Ctrl+Enter");
+                run.ToolTip = "Ctrl+Enter";
+            }
+        }
+
+        void HandleWorkspaceKey(object sender, KeyEventArgs e)
+        {
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.D0)
+            {
+                ResetAppearance();
+                e.Handled = true;
+                return;
+            }
+            if (Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (e.Key == Key.L)
+            {
+                Activate();
+                LayoutsMenu.FocusMenu();
+                e.Handled = true;
+                return;
+            }
+            int index = (int)e.Key - (int)Key.D1;
+            if (index >= 0 && index < pages.Length)
+            {
+                ShowPage(pages[index].Page);
+                if (pages[index].Page == AppearancePage) AppearancePage.FocusThemeChoice();
+                else if (pages[index].Page == ConvertPage && batchMode)
+                    BatchView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                else if (pages[index].Page == DownloadPage && downloadQueueMode) DownloadQueueView.FocusLinkInput();
+                else firstFields[index].Focus();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && Keyboard.FocusedElement != CommandStdin)
+            {
+                int active = Array.FindIndex(pages, entry => entry.Page.IsVisible);
+                if (active < 0 || runActions[active] is not { IsEnabled: true } button) return;
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+                e.Handled = true;
+            }
+        }
+
+        PreviewKeyDown += HandleWorkspaceKey;
+        foreach (FrameworkElement panel in new FrameworkElement[] { NavigationRail, dockWorkspaceContent, ConvertCommandPane, ActivityDock })
+        {
+            panel.PreviewKeyDown += (sender, e) =>
+            {
+                if (GetWindow(panel) != this) HandleWorkspaceKey(sender, e);
+            };
+        }
     }
 
     private void ShowPage(FrameworkElement page)
