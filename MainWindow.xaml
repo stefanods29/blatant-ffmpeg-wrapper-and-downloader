@@ -432,6 +432,12 @@
     </Window.Resources>
 
     <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Background="{DynamicResource RailBrush}" Margin="0" LastChildFill="True">
+            <local:LayoutSwitcher x:Name="LayoutsMenu" DockPanel.Dock="Right" Margin="10,4,14,4" />
+            <TextBlock x:Name="DockingHint" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="Drag a panel by its title to dock or float it. Drag dividers to resize."
+                       Foreground="{DynamicResource MutedBrush}" FontSize="{DynamicResource SmallSize}" Visibility="Collapsed" />
+        </DockPanel>
         <Grid>
         <DockPanel x:Name="ClassicShell">
         <Border x:Name="NavigationRail" DockPanel.Dock="Left" Width="188" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource DividerBrush}"
@@ -898,6 +904,10 @@
                 </DockPanel>
             </Border>
         </Grid>
+        </DockPanel>
+        <DockPanel x:Name="DockShell" Visibility="Collapsed">
+            <Grid x:Name="DockStatusHost" DockPanel.Dock="Bottom" />
+            <Grid x:Name="DockHost" />
         </DockPanel>
         </Grid>
     </DockPanel>

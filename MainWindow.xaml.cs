@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         BindFormatChoices();
         LoadSettings();
         InitializeAppearance();
+        InitializeDockLayouts();
         UpdateConvertPreview();
         SetBusy(false);
         SetJobStatus("Ready");
@@ -178,6 +179,7 @@ public partial class MainWindow : Window
                 PageDescription.Text = entry.Description;
             }
         }
+        ChangeDock(dock => dock.ShowPanel("workspace"));
     }
 
     private void SuggestOutput()
@@ -560,6 +562,7 @@ public partial class MainWindow : Window
         if (job is null)
         {
             SaveWorkspace();
+            if (panelDock is not null) SaveDockState();
             return;
         }
         e.Cancel = true;
