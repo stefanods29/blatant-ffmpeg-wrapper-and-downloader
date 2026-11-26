@@ -18,5 +18,8 @@
   <ItemGroup>
     <Resource Include="Studio.ico" />
     <Resource Include="StudioLogo.png" />
+    <Content Include="tools\*.exe;tools\*.dll;tools\ffpresets\*.ffpreset;tools\notices\**\*"
+             Condition="'$(FetchMediaTools)' != 'true'"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
