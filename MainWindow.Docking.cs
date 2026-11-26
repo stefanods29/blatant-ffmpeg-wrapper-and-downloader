@@ -12,9 +12,23 @@ public partial class MainWindow
     private readonly DockPanel dockWorkspaceContent = new();
     private DockLayouts dockLayouts = new();
     private PanelDock? panelDock;
+    private bool preserveUnreadableDockStore;
+    private DockStoreVersion? dockStoreVersion;
+
     private void InitializeDockLayouts()
     {
         AutomationProperties.SetAcceleratorKey(LayoutsMenu, "Ctrl+L");
+        try
+        {
+            dockStoreVersion = ReadDockStoreVersion();
+            dockLayouts = DockLayouts.Load(dockLayoutsPath);
+        }
+        catch (Exception error) when (AppearanceFileError(error))
+        {
+            preserveUnreadableDockStore = true;
+            LayoutError("Could not load dock layouts", error);
+        }
+
         LayoutsMenu.StartRequested += () => OpenDocking(dockLayouts.Working);
         LayoutsMenu.ClassicRequested += ReturnToClassic;
         LayoutsMenu.ResetRequested += ResetDocking;
@@ -30,6 +44,13 @@ public partial class MainWindow
         };
 
         RefreshDockMenu();
+        if (dockLayouts.Arranging)
+        {
+            Loaded += (_, _) =>
+            {
+                if (panelDock is null && dockLayouts.Arranging) OpenDocking(dockLayouts.Working);
+            };
+        }
     }
 
     private bool OpenDocking(string? layout)
@@ -167,6 +188,45 @@ public partial class MainWindow
         SaveDockState();
     }
 
+    private bool SaveDockState()
+    {
+        if (preserveUnreadableDockStore && panelDock is null) return true;
+        if (panelDock is null && !File.Exists(dockLayoutsPath) && dockLayouts.Working is null && dockLayouts.Names.Count == 0) return true;
+        try
+        {
+            Directory.CreateDirectory(SettingsDirectory);
+            using var writeLock = new FileStream(dockLayoutsPath + ".lock", FileMode.OpenOrCreate, FileAccess.Write,
+                FileShare.None, 1, FileOptions.DeleteOnClose);
+            if (ReadDockStoreVersion() != dockStoreVersion)
+                throw new IOException("The saved layouts changed in another instance. Reopen the app to load them.");
+            if (panelDock is not null) dockLayouts.Working = panelDock.Capture();
+            if (preserveUnreadableDockStore)
+            {
+                if (File.Exists(dockLayoutsPath))
+                {
+                    var backupPath = $"{dockLayoutsPath}.{Guid.NewGuid():N}.bak";
+                    File.Copy(dockLayoutsPath, backupPath);
+                    WriteLog($"Saved a copy of the unreadable layout file to {backupPath}");
+                }
+                preserveUnreadableDockStore = false;
+            }
+            dockLayouts.Save(dockLayoutsPath);
+            dockStoreVersion = ReadDockStoreVersion();
+            return true;
+        }
+        catch (Exception error) when (DockError(error))
+        {
+            LayoutError("Could not save dock layouts", error);
+            return false;
+        }
+    }
+
+    private DockStoreVersion? ReadDockStoreVersion()
+    {
+        var info = new FileInfo(dockLayoutsPath);
+        return info.Exists ? new DockStoreVersion(info.LastWriteTimeUtc, info.Length) : null;
+    }
+
     private void ChangeDock(Action<PanelDock> action)
     {
         if (panelDock is not { } dock) return;
@@ -186,4 +246,5 @@ public partial class MainWindow
     private static bool DockError(Exception error) => AppearanceFileError(error)
         || error is ArgumentException or InvalidOperationException or System.Xml.XmlException;
 
+    private readonly record struct DockStoreVersion(DateTime Modified, long Length);
 }
