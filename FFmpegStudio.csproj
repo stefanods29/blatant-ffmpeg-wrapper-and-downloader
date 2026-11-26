@@ -22,4 +22,11 @@
              Condition="'$(FetchMediaTools)' != 'true'"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="ValidateBundledTools" BeforeTargets="PrepareForPublish" Condition="'$(RequireBundledTools)' == 'true'">
+    <ItemGroup>
+      <RequiredTool Include="ffmpeg.exe;ffprobe.exe;yt-dlp.exe;gallery-dl.exe;deno.exe" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)\tools\%(RequiredTool.Identity)')"
+           Text="The standalone release requires tools\%(RequiredTool.Identity). See README.md for setup." />
+  </Target>
 </Project>
