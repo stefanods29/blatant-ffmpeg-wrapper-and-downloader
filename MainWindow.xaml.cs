@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => SetTitleBarTheme(this);
         Closing += OnClosing;
         Closed += (_, _) =>
         {
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
             (CommandNav, CommandPage, "Command editor", "Run FFmpeg or FFprobe with your own arguments."),
             (InspectNav, InspectPage, "Media inspector", "Read a file’s streams, metadata, chapters, and container details."),
             (ReferenceNav, ReferencePage, "FFmpeg reference", "Browse the features and options in your installed build."),
+            (AppearanceNav, AppearancePage, "Appearance", "Change the theme, typography, and layout."),
         ];
         foreach (var entry in pages)
         {
@@ -84,6 +86,7 @@ public partial class MainWindow : Window
         BindButtons();
         BindFormatChoices();
         LoadSettings();
+        InitializeAppearance();
         UpdateConvertPreview();
         SetBusy(false);
         SetJobStatus("Ready");
@@ -556,6 +559,7 @@ public partial class MainWindow : Window
     {
         if (job is null)
         {
+            SaveWorkspace();
             return;
         }
         e.Cancel = true;
