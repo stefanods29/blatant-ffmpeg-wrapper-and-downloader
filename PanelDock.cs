@@ -249,6 +249,22 @@ internal sealed class PanelDock : IDisposable
         if (found.Count != panels.Count) throw new InvalidDataException("The dock layout is missing a required panel.");
     }
 
+    internal void UpdateTheme(bool dark, bool highContrast)
+    {
+        if (highContrast)
+        {
+            manager.Theme = null;
+        }
+        else if (dark && manager.Theme is not ArcDarkTheme)
+        {
+            manager.Theme = new ArcDarkTheme();
+        }
+        else if (!dark && manager.Theme is not ArcLightTheme)
+        {
+            manager.Theme = new ArcLightTheme();
+        }
+    }
+
     public void Dispose()
     {
         if (disposed) return;

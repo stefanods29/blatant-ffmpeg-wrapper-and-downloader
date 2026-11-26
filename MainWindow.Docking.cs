@@ -234,6 +234,13 @@ public partial class MainWindow
         catch (Exception error) when (DockError(error)) { LayoutError("Could not move the panel", error); }
     }
 
+    private void UpdateDockTheme()
+    {
+        Color color = ((SolidColorBrush)Resources["CanvasBrush"]).Color;
+        bool dark = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) < 127.5;
+        panelDock?.UpdateTheme(dark, SystemParameters.HighContrast);
+    }
+
     private void RefreshDockMenu() => LayoutsMenu.Refresh(dockLayouts.Names, dockLayouts.Active, panelDock is not null);
 
     private void LayoutError(string action, Exception error)

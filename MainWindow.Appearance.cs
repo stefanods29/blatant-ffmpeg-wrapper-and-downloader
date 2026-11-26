@@ -123,6 +123,7 @@ public partial class MainWindow
         }
 
         AppearancePage.ShowSettings(appearance, palette);
+        UpdateDockTheme();
         foreach (Window window in Application.Current.Windows)
         {
             if (window == this || window.Owner == this) SetTitleBarTheme(window);
