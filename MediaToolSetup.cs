@@ -61,5 +61,55 @@ internal static class MediaToolSetup
         File.Exists(Path.Combine(ToolDirectory, GalleryDlName)) &&
         File.Exists(Path.Combine(ToolDirectory, DenoName));
 
+    private static async Task<string> DownloadAsync(ReleaseAsset asset, string directory, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, asset.Url);
+            request.Headers.UserAgent.ParseAdd("FFmpegStudio");
+            using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength is long length && length != asset.Length)
+                throw new InvalidDataException($"The download size for {asset.FileName} did not match the release.");
+
+            var filePath = Path.Combine(directory, asset.FileName);
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using var source = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            await using var destination = StartFile(filePath);
+            await CopyFileAsync(source, destination, asset.Length, timeout.Token, hash).ConfigureAwait(false);
+            if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"The SHA-256 checksum for {asset.FileName} did not match the release.");
+
+            return filePath;
+        }
+        catch (OperationCanceledException ex) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Downloading {asset.FileName} timed out.", ex);
+        }
+    }
+
+    private static async Task CopyFileAsync(Stream source, FileStream destination, long length,
+        CancellationToken cancellationToken, IncrementalHash? hash = null)
+    {
+        var buffer = new byte[BufferSize];
+        var copied = 0L;
+        int count;
+        while ((count = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            copied += count;
+            if (copied > length) throw new InvalidDataException($"Unexpected size for {Path.GetFileName(destination.Name)}.");
+            await destination.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            hash?.AppendData(buffer, 0, count);
+        }
+
+        if (copied != length) throw new InvalidDataException($"Unexpected size for {Path.GetFileName(destination.Name)}.");
+    }
+
+    private static FileStream StartFile(string path) =>
+        new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
+
     private sealed record ReleaseAsset(string FileName, string Url, long Length, string Sha256);
 }
