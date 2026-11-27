@@ -7,6 +7,44 @@ namespace FFmpegStudio;
 
 internal static class MediaToolSetup
 {
+    private const string FfmpegVersion = "8.1";
+    private const string YtDlpVersion = "2026.11.23";
+    private const string GalleryDlVersion = "1.32.21";
+    private const string DenoVersion = "2.9.8";
+
+    private const string FfmpegArchiveRoot = $"ffmpeg-{FfmpegVersion}-full_build-shared";
+    private const string DenoArchiveName = "deno-x86_64-pc-windows-msvc.zip";
+    private const string YtDlpName = "yt-dlp.exe";
+    private const string GalleryDlName = "gallery-dl.exe";
+    private const string DenoName = "deno.exe";
+    private const int BufferSize = 64 * 1024;
+    private const int MaxArchiveEntrySize = 128 * 1024 * 1024;
+
+    private static readonly ReleaseAsset FfmpegRelease = new(
+        $"{FfmpegArchiveRoot}.zip",
+        $"https://github.com/GyanD/codexffmpeg/releases/download/{FfmpegVersion}/{FfmpegArchiveRoot}.zip",
+        99_613_052, "e184e012ca9a3527ed45d61f8e250c50b07b8661d90849820ea754239049efb4");
+    private static readonly ReleaseAsset YtDlpRelease = new(
+        YtDlpName, $"https://github.com/yt-dlp/yt-dlp/releases/download/{YtDlpVersion}/{YtDlpName}",
+        23_627_865, "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c");
+    private static readonly ReleaseAsset GalleryDlRelease = new(
+        GalleryDlName, $"https://codeberg.org/mikf/gallery-dl/releases/download/v{GalleryDlVersion}/{GalleryDlName}",
+        22_660_844, "310018a5d4581a217419e30e1a55fec4b15552687efe4d3411a0bb42a4add8ae");
+    private static readonly ReleaseAsset DenoRelease = new(
+        DenoArchiveName, $"https://github.com/denoland/deno/releases/download/v{DenoVersion}/{DenoArchiveName}",
+        42_917_472, "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf");
+
+    private static readonly string[] FfmpegBinaries =
+    [
+        "ffmpeg.exe", "ffprobe.exe", "avcodec-62.dll", "avdevice-62.dll", "avfilter-11.dll",
+        "avformat-62.dll", "avutil-60.dll", "swresample-6.dll", "swscale-9.dll"
+    ];
+    private static readonly string[] FfmpegPresets =
+    [
+        "libvpx-1080p.ffpreset", "libvpx-1080p50_60.ffpreset", "libvpx-360p.ffpreset",
+        "libvpx-720p.ffpreset", "libvpx-720p50_60.ffpreset"
+    ];
+
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
     private static readonly string CacheDirectory = Path.GetFullPath(Path.Combine(
         Environment.GetEnvironmentVariable("FFMPEG_STUDIO_SETTINGS_DIR") is { Length: > 0 } location
@@ -23,4 +61,5 @@ internal static class MediaToolSetup
         File.Exists(Path.Combine(ToolDirectory, GalleryDlName)) &&
         File.Exists(Path.Combine(ToolDirectory, DenoName));
 
+    private sealed record ReleaseAsset(string FileName, string Url, long Length, string Sha256);
 }
