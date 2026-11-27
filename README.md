@@ -1,12 +1,22 @@
 # blatant ffmpeg wrapper
 
-blatant ffmpeg wrapper is a Windows desktop interface for FFmpeg and FFprobe.
+blatant ffmpeg wrapper is a Windows desktop app for converting files with FFmpeg, inspecting media with FFprobe, and downloading media from links.
 
 ## Open the app
 
-Run `dist\blatant-ffmpeg-wrapper-win-x64\blatant ffmpeg wrapper.exe` on Windows x64. The single executable includes FFmpeg, FFprobe, yt-dlp, gallery-dl, Deno, and the .NET runtime. At launch it extracts its dependencies to a Windows temporary cache. Use **Tools** to select a different FFmpeg or FFprobe build or to open the third-party notices.
+Download `blatant-ffmpeg-wrapper-win-x64.exe` and open it on Windows x64. The app includes .NET and downloads FFmpeg, FFprobe, yt-dlp, gallery-dl, and Deno from their publishers on first launch. Internet access is required during setup. Once the tools are cached, local conversion and inspection work offline. [Download the latest release](https://github.com/stefanods29/blatant-ffmpeg-wrapper-and-downloader/releases/latest)
 
-To run a source checkout with the .NET 10 SDK, open PowerShell in the project folder and run `dotnet run`. The source build also discovers tools on `PATH`. To rebuild the standalone Windows x64 app, place `ffmpeg.exe`, `ffprobe.exe`, and the DLLs from the FFmpeg build’s `bin` folder in `tools`. Copy the FFmpeg `.ffpreset` files into `tools\ffpresets`. Add `yt-dlp.exe`, `gallery-dl.exe`, `deno.exe`, and their notices using the versions and sources listed in [THIRD-PARTY.md](THIRD-PARTY.md). Then run the publish profile.
+Use **Tools** to select a different FFmpeg or FFprobe executable or to open third-party notices.
+
+## Build from source
+
+Open PowerShell in the project folder with the .NET 10 SDK installed. `dotnet run` starts the development build and discovers tools on `PATH`. To build the same one-EXE package as the GitHub release, run the `Public` profile. Find the executable in `dist\public-win-x64`.
+
+```powershell
+dotnet publish -c Release -p:PublishProfile=Public
+```
+
+To make a local build that works offline from first launch, place `ffmpeg.exe`, `ffprobe.exe`, and the DLLs from the FFmpeg build’s `bin` folder in `tools`. Copy the FFmpeg `.ffpreset` files into `tools\ffpresets`. Add `yt-dlp.exe`, `gallery-dl.exe`, `deno.exe`, and their notices, then run the `Standalone` profile. [Tool sources and licenses](THIRD-PARTY.md)
 
 ```powershell
 dotnet publish -c Release -p:PublishProfile=Standalone
