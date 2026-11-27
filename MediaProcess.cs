@@ -58,6 +58,10 @@ internal static class MediaProcess
         }
 
         var fileName = Path.HasExtension(tool) ? tool : tool + ".exe";
+#if PUBLIC_RELEASE
+        if (MediaToolSetup.IsInstalled && ExistingFile(Path.Combine(MediaToolSetup.ToolDirectory, fileName)) is { } installed)
+            return installed;
+#endif
         if (ExistingFile(Path.Combine(AppContext.BaseDirectory, "tools", fileName)) is { } bundled)
             return bundled;
 
