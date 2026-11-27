@@ -1,0 +1,7 @@
+bin/
+obj/
+dist/
+tools/*.exe
+tools/*.dll
+tools/ffpresets/
+tools/notices/

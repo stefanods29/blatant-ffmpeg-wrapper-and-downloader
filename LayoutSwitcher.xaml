@@ -1,0 +1,123 @@
+<UserControl x:Class="FFmpegStudio.LayoutSwitcher"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SavedLayoutItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource FocusOutline}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemSurface" Background="Transparent" Padding="8,5">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource ActiveBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Button x:Name="LayoutsButton" AutomationProperties.Name="Layouts" ToolTip="Save, switch, or arrange layouts">
+            <StackPanel Orientation="Horizontal">
+                <Path x:Name="LayoutGlyph" Data="M 1,2 L 15,2 L 15,13 L 1,13 Z M 6,2 L 6,13 M 6,8 L 15,8"
+                      Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.3" Margin="0,0,7,0" VerticalAlignment="Center" />
+                <TextBlock Text="Layouts" VerticalAlignment="Center" />
+                <Path Data="M 0,0 L 3,3 L 6,0" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.2"
+                      Margin="8,1,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </Button>
+
+        <Popup x:Name="LayoutPopup" StaysOpen="False" Placement="Custom" PlacementTarget="{Binding ElementName=LayoutsButton}"
+               AllowsTransparency="True">
+            <Border x:Name="Flyout" Width="395" MaxHeight="560" Padding="14" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="{DynamicResource UiRadius}"
+                    TextElement.FontFamily="{DynamicResource InterfaceFont}" TextElement.FontSize="{DynamicResource BodySize}"
+                    KeyboardNavigation.TabNavigation="Cycle" AutomationProperties.Name="Layout options">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Button x:Name="CloseLayoutMenu" DockPanel.Dock="Right" Content="Close" Style="{DynamicResource QuietButton}"
+                                        AutomationProperties.Name="Close layout menu" Margin="6,0,0,0" />
+                                <TextBlock Text="Workspace layouts" Style="{DynamicResource SectionTitle}"
+                                           Margin="0" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                            </DockPanel>
+
+                            <TextBlock x:Name="ModeSummary" Style="{DynamicResource Caption}" Margin="0,0,0,8" />
+                            <WrapPanel Margin="0,0,0,13">
+                                <Button x:Name="ModeButton" Content="Arrange panels" Margin="0,0,7,4" />
+                                <Button x:Name="ResetDockingButton" Content="Reset docking" Margin="0,0,0,4" Visibility="Collapsed" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Saved layouts" Style="{DynamicResource FieldLabel}" />
+                            <TextBlock x:Name="NoLayoutsMessage" Text="No saved layouts." Style="{DynamicResource Caption}" Margin="0,0,0,12" />
+                            <StackPanel x:Name="SavedLayoutsSection" Visibility="Collapsed">
+                                <ListBox x:Name="LayoutsList" AutomationProperties.Name="Saved layouts" MaxHeight="108"
+                                         Background="{DynamicResource FieldBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource SavedLayoutItem}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <WrapPanel Margin="0,7,0,8">
+                                    <Button x:Name="ApplyLayoutButton" Content="Apply" AutomationProperties.Name="Apply selected layout"
+                                            Margin="0,0,6,4" IsEnabled="False" />
+                                    <Button x:Name="UpdateLayoutButton" Content="Update" AutomationProperties.Name="Update selected layout"
+                                            Margin="0,0,6,4" IsEnabled="False" />
+                                    <Button x:Name="DeleteLayoutButton" Content="Delete…" AutomationProperties.Name="Delete selected layout"
+                                            Margin="0,0,0,4" IsEnabled="False" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="New layout name" Style="{DynamicResource FieldLabel}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                            <TextBox x:Name="NewLayoutName" AutomationProperties.Name="New layout name" MaxLength="70" />
+                                <Button x:Name="SaveLayoutButton" Grid.Column="1" Content="Save new" AutomationProperties.Name="Save new layout"
+                                        Margin="7,0,0,0" IsEnabled="False" />
+                            </Grid>
+
+                            <StackPanel x:Name="DockingSection" Visibility="Collapsed">
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,13,0,12" />
+                                <TextBlock Text="Move or restore a panel" Style="{DynamicResource FieldLabel}" />
+                                <ComboBox x:Name="PanelChoice" AutomationProperties.Name="Panel to move or restore" />
+                                <WrapPanel Margin="0,7,0,0">
+                                    <Button x:Name="DockLeftButton" Content="Left" Tag="Left" AutomationProperties.Name="Dock selected panel left" Margin="0,0,6,4" />
+                                    <Button x:Name="DockRightButton" Content="Right" Tag="Right" AutomationProperties.Name="Dock selected panel right" Margin="0,0,6,4" />
+                                    <Button x:Name="DockTopButton" Content="Top" Tag="Top" AutomationProperties.Name="Dock selected panel at the top" Margin="0,0,6,4" />
+                                    <Button x:Name="DockBottomButton" Content="Bottom" Tag="Bottom" AutomationProperties.Name="Dock selected panel at the bottom" Margin="0,0,6,4" />
+                                    <Button x:Name="DockCenterButton" Content="Center tab" Tag="Center" AutomationProperties.Name="Dock selected panel as a center tab" Margin="0,0,6,4" />
+                                    <Button x:Name="FloatPanelButton" Content="Float" Tag="Float" AutomationProperties.Name="Float selected panel" Margin="0,0,6,4" />
+                                    <Button x:Name="RestorePanelButton" Content="Restore" AutomationProperties.Name="Restore selected panel" Margin="0,0,0,4" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                    <TextBlock x:Name="LayoutFeedback" Grid.Row="1" Style="{DynamicResource Caption}" Margin="0,8,0,0"
+                               AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                </Grid>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

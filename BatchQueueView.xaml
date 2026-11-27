@@ -1,0 +1,133 @@
+<UserControl x:Class="FFmpegStudio.BatchQueueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:FFmpegStudio">
+    <UserControl.Resources>
+        <DataTemplate x:Key="FormatName">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="QueueRow">
+            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="4*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="RowFile" Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
+                               FontWeight="SemiBold" VerticalAlignment="Center" ToolTip="{Binding SourceDescription}"
+                               AutomationProperties.HelpText="{Binding SourceDescription}" />
+                    <Grid x:Name="RowTargets" Grid.Column="1" Margin="12,0"
+                          IsEnabled="{Binding CanEdit, RelativeSource={RelativeSource AncestorType=local:BatchQueueView}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="7" />
+                            <ColumnDefinition Width="3*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="RowTypeBox" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind, Mode=TwoWay}"
+                                  IsSynchronizedWithCurrentItem="False"
+                                  AutomationProperties.Name="{Binding FileName, StringFormat='Output type for {0}'}" />
+                        <ComboBox x:Name="RowFormatBox" Grid.Column="2" ItemTemplate="{StaticResource FormatName}"
+                                  IsEnabled="{Binding HasFormats}" IsSynchronizedWithCurrentItem="False"
+                                  ToolTip="{Binding FormatName}" Loaded="LoadRowFormats" SelectionChanged="ChangeRowFormat"
+                                  AutomationProperties.Name="{Binding FileName, StringFormat='Output format for {0}'}" />
+                    </Grid>
+                    <TextBlock x:Name="RowStatus" Grid.Column="2" Text="{Binding StatusText}" Style="{DynamicResource Caption}"
+                               TextWrapping="NoWrap" VerticalAlignment="Center" Margin="8,0,4,0" />
+                    <Button x:Name="RemoveFileButton" Grid.Column="3" Content="×" Style="{DynamicResource QuietButton}"
+                            VerticalAlignment="Center" FontSize="{DynamicResource SectionSize}" ToolTip="Remove from queue"
+                            IsEnabled="{Binding CanEdit, RelativeSource={RelativeSource AncestorType=local:BatchQueueView}}"
+                            AutomationProperties.Name="{Binding FileName, StringFormat='Remove {0}'}" Click="RemoveFile" />
+                    <TextBox x:Name="RowDetail" Grid.Row="2" Grid.ColumnSpan="4" Text="{Binding Detail, Mode=OneWay}"
+                             IsReadOnly="True" MinHeight="0" MaxLines="2" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             FontSize="{DynamicResource SmallSize}" Foreground="{DynamicResource MutedBrush}"
+                             Background="Transparent" BorderThickness="0" Padding="0" Margin="0,4,0,0"
+                             AutomationProperties.Name="{Binding DetailName}" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding CompactRows, RelativeSource={RelativeSource AncestorType=local:BatchQueueView}}" Value="True">
+                    <Setter TargetName="RowFile" Property="Grid.ColumnSpan" Value="2" />
+                    <Setter TargetName="RowTargets" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="RowTargets" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="RowTargets" Property="Grid.ColumnSpan" Value="4" />
+                    <Setter TargetName="RowTargets" Property="Margin" Value="0,4,0,0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Detail}" Value="{x:Null}">
+                    <Setter TargetName="RowDetail" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusText}" Value="Completed">
+                    <Setter TargetName="RowStatus" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusText}" Value="Failed">
+                    <Setter TargetName="RowStatus" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                    <Setter TargetName="RowStatus" Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="{DynamicResource PanelPadding}">
+            <WrapPanel Margin="0,0,0,8">
+                <TextBlock x:Name="QueueTitle" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2"
+                           VerticalAlignment="Center" Margin="0,0,16,6" />
+                <Button x:Name="AddFilesButton" Margin="0,0,5,6" Click="RequestSourceInput" />
+                <Button x:Name="ClearQueueButton" Content="Clear queue" Style="{DynamicResource QuietButton}"
+                        Margin="0,0,5,6" Click="ClearQueue" />
+                <Button x:Name="SingleModeButton" Content="Single file" Style="{DynamicResource QuietButton}"
+                        Margin="0,0,0,6" Click="RequestSingleMode" />
+            </WrapPanel>
+
+            <StackPanel x:Name="LinkInputPanel" Visibility="Collapsed" Margin="0,0,0,12">
+                <TextBlock Text="Media links (one per line)" Style="{DynamicResource FieldLabel}" Margin="0,0,0,5" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="LinksInput" AcceptsReturn="True" TextWrapping="Wrap" MinLines="3" MaxLines="4"
+                             VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Media links" AutomationProperties.HelpText="Enter one HTTP or HTTPS link per line." />
+                    <Button x:Name="AddLinksButton" Grid.Column="1" Content="Add links" Margin="7,0,0,0"
+                            VerticalAlignment="Bottom" Click="RequestLinks" />
+                </Grid>
+            </StackPanel>
+
+            <Border x:Name="SettingsPanel" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1" CornerRadius="{DynamicResource UiRadius}" Padding="12,10" Margin="0,0,0,8">
+                <StackPanel>
+                    <TextBlock x:Name="OutputFolderLabel" Style="{DynamicResource FieldLabel}" Margin="0,0,0,5" />
+                    <DockPanel>
+                        <Button x:Name="BrowseFolderButton" DockPanel.Dock="Right" Content="Browse…" Margin="7,0,0,0"
+                                Click="RequestFolder" />
+                        <TextBox x:Name="OutputFolderBox" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,9,0,0">
+                        <StackPanel MinWidth="96" Margin="0,0,7,4">
+                            <TextBlock Text="Output type" Style="{DynamicResource FieldLabel}" Margin="0,0,0,5" />
+                            <ComboBox x:Name="BulkTypeBox" IsSynchronizedWithCurrentItem="False" />
+                        </StackPanel>
+                        <StackPanel Width="174" Margin="0,0,7,4">
+                            <TextBlock Text="Output format" Style="{DynamicResource FieldLabel}" Margin="0,0,0,5" />
+                            <ComboBox x:Name="BulkFormatBox" ItemTemplate="{StaticResource FormatName}"
+                                      IsSynchronizedWithCurrentItem="False"
+                                      ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}" />
+                        </StackPanel>
+                        <Button x:Name="ApplyAllButton" Content="Apply to all" VerticalAlignment="Bottom" Margin="0,0,0,4" Click="ApplyToAll" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="EmptyState" Style="{DynamicResource Caption}" Margin="0,8,0,0" />
+            <ItemsControl x:Name="QueueItems" ItemTemplate="{StaticResource QueueRow}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
