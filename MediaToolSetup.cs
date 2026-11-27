@@ -61,6 +61,37 @@ internal static class MediaToolSetup
         File.Exists(Path.Combine(ToolDirectory, GalleryDlName)) &&
         File.Exists(Path.Combine(ToolDirectory, DenoName));
 
+    private static async Task InstallFfmpegAsync(string directory, CancellationToken cancellationToken)
+    {
+        var archivePath = await DownloadAsync(FfmpegRelease, directory, cancellationToken).ConfigureAwait(false);
+        using (var archive = ZipFile.OpenRead(archivePath))
+        {
+            foreach (var name in FfmpegBinaries)
+            {
+                await ExtractFileAsync(archive, $"{FfmpegArchiveRoot}/bin/{name}", Path.Combine(directory, name), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var presetsDirectory = Directory.CreateDirectory(Path.Combine(directory, "ffpresets")).FullName;
+            foreach (var name in FfmpegPresets)
+            {
+                await ExtractFileAsync(archive, $"{FfmpegArchiveRoot}/presets/{name}", Path.Combine(presetsDirectory, name), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        File.Delete(archivePath);
+    }
+
+    private static async Task InstallDenoAsync(string directory, CancellationToken cancellationToken)
+    {
+        var archivePath = await DownloadAsync(DenoRelease, directory, cancellationToken).ConfigureAwait(false);
+        using (var archive = ZipFile.OpenRead(archivePath))
+        {
+            await ExtractFileAsync(archive, DenoName, Path.Combine(directory, DenoName), cancellationToken).ConfigureAwait(false);
+        }
+        File.Delete(archivePath);
+    }
+
     private static async Task<string> DownloadAsync(ReleaseAsset asset, string directory, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -89,6 +120,17 @@ internal static class MediaToolSetup
         {
             throw new TimeoutException($"Downloading {asset.FileName} timed out.", ex);
         }
+    }
+
+    private static async Task ExtractFileAsync(ZipArchive archive, string entryName, string filePath, CancellationToken cancellationToken)
+    {
+        var entry = archive.GetEntry(entryName);
+        if (entry is null || entry.Length <= 0 || entry.Length > MaxArchiveEntrySize)
+            throw new InvalidDataException($"The release archive did not contain the expected file {entryName}.");
+
+        await using var source = entry.Open();
+        await using var destination = StartFile(filePath);
+        await CopyFileAsync(source, destination, entry.Length, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task CopyFileAsync(Stream source, FileStream destination, long length,
