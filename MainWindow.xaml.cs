@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+#if PUBLIC_RELEASE
+using System.Net.Http;
+#endif
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -33,7 +36,13 @@ public partial class MainWindow : Window
     private string suggestedOutput = "";
     private (Button Button, FrameworkElement Page, string Title, string Description)[] pages = [];
 
+#if PUBLIC_RELEASE
+    private CancellationTokenSource? toolSetup;
+    private bool CanRunToolJob => job is null && toolSetup is null;
+#else
     private bool CanRunToolJob => job is null;
+#endif
+
     private static readonly ReferenceItem[] ReferenceItems =
     [
         new("Full option list", ["-h", "full"]), new("Encoders", ["-encoders"]),
@@ -92,7 +101,62 @@ public partial class MainWindow : Window
         UpdateConvertPreview();
         SetBusy(false);
         SetJobStatus("Ready");
+#if PUBLIC_RELEASE
+        Loaded += OnPublicReleaseLoaded;
+        ToolSetupRetryButton.Click += async (_, _) => await RunToolSetupAsync();
+#endif
     }
+
+#if PUBLIC_RELEASE
+    private async void OnPublicReleaseLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnPublicReleaseLoaded;
+        if (!MediaToolSetup.IsInstalled) await RunToolSetupAsync();
+    }
+
+    private async Task RunToolSetupAsync()
+    {
+        if (!CanRunToolJob) return;
+        using var current = new CancellationTokenSource();
+        toolSetup = current;
+        UpdateToolActions();
+
+        ToolSetupRetryButton.Visibility = Visibility.Collapsed;
+        ToolSetupProgress.Visibility = Visibility.Visible;
+        ToolSetupStatus.Text = "Downloading media tools for first launch…";
+        ToolSetupBanner.Visibility = Visibility.Visible;
+        AnnounceStatus(ToolSetupStatus);
+        try
+        {
+            await Task.Run(() => MediaToolSetup.EnsureInstalledAsync(current.Token), current.Token);
+            ToolSetupBanner.Visibility = Visibility.Collapsed;
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or TimeoutException)
+        {
+            ToolSetupRetryButton.Visibility = Visibility.Visible;
+            ToolSetupStatus.Text = "Tool setup failed. See Activity for details.";
+            AnnounceStatus(ToolSetupStatus);
+            WriteLog($"Tool setup failed. {ex.Message}");
+        }
+        finally
+        {
+            toolSetup = null;
+            ToolSetupProgress.Visibility = Visibility.Collapsed;
+            UpdateToolActions();
+            FlushLog();
+        }
+
+        if (current.IsCancellationRequested)
+        {
+            _ = Dispatcher.InvokeAsync(Close);
+            return;
+        }
+
+        UpdateToolStatus();
+        await ReadAvailableFormatsAsync();
+    }
+#endif
 
     private void BindButtons()
     {
@@ -600,6 +664,9 @@ public partial class MainWindow : Window
         CommandRun.IsEnabled = CanRunToolJob;
         InspectRun.IsEnabled = CanRunToolJob;
         ReferenceRun.IsEnabled = CanRunToolJob;
+#if PUBLIC_RELEASE
+        ToolSetupRetryButton.IsEnabled = CanRunToolJob;
+#endif
         UpdateConvertAction();
         UpdateDownloadAction();
     }
@@ -622,6 +689,14 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+#if PUBLIC_RELEASE
+        if (toolSetup is { } setup)
+        {
+            e.Cancel = true;
+            setup.Cancel();
+            return;
+        }
+#endif
         if (job is null)
         {
             SaveWorkspace();
