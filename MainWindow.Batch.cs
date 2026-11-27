@@ -126,7 +126,7 @@ public partial class MainWindow
         ConvertQueueButton.Content = $"Open queue ({BatchView.Count})";
         ConvertQueueButton.IsEnabled = job is null;
         BrowseConvertInput.IsEnabled = job is null;
-        ConvertRun.IsEnabled = job is null && (!batchMode || count > 0);
+        ConvertRun.IsEnabled = CanRunToolJob && (!batchMode || count > 0);
         ConvertRun.Content = !batchMode ? "Convert" : count switch
         {
             0 => "Convert all",

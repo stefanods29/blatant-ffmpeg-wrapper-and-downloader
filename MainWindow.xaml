@@ -438,6 +438,17 @@
                        Text="Drag a panel by its title to dock or float it. Drag dividers to resize."
                        Foreground="{DynamicResource MutedBrush}" FontSize="{DynamicResource SmallSize}" Visibility="Collapsed" />
         </DockPanel>
+        <Border x:Name="ToolSetupBanner" DockPanel.Dock="Top" Visibility="Collapsed" Padding="16,7"
+                Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <Button x:Name="ToolSetupRetryButton" DockPanel.Dock="Right" Content="Retry setup" Style="{StaticResource QuietButton}"
+                        Margin="12,0,0,0" Visibility="Collapsed" />
+                <ProgressBar x:Name="ToolSetupProgress" DockPanel.Dock="Right" Width="112" Height="5" Margin="12,0,0,0"
+                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource DividerBrush}" BorderThickness="0"
+                             VerticalAlignment="Center" IsIndeterminate="True" AutomationProperties.Name="Media tool setup progress" />
+                <TextBlock x:Name="ToolSetupStatus" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
         <Grid>
         <DockPanel x:Name="ClassicShell">
         <Border x:Name="NavigationRail" DockPanel.Dock="Left" Width="188" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource DividerBrush}"

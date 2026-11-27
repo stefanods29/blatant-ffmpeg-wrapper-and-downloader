@@ -104,7 +104,7 @@ public partial class MainWindow
             ? DownloadQueueView.HasItems ? $"Open queue ({DownloadQueueView.Count})" : "Open link queue"
             : "Add to queue";
         DownloadQueueButton.IsEnabled = job is null;
-        DownloadRun.IsEnabled = job is null && (!downloadQueueMode || count > 0);
+        DownloadRun.IsEnabled = (multiple ? job is null : CanRunToolJob) && (!downloadQueueMode || count > 0);
         DownloadRun.Content = downloadQueueMode ? count switch
         {
             0 => "Download all",
