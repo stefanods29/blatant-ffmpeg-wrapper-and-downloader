@@ -61,6 +61,52 @@ internal static class MediaToolSetup
         File.Exists(Path.Combine(ToolDirectory, GalleryDlName)) &&
         File.Exists(Path.Combine(ToolDirectory, DenoName));
 
+    internal static async Task EnsureInstalledAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsInstalled) return;
+
+        Directory.CreateDirectory(CacheDirectory);
+        using var installLock = await AcquireInstallLockAsync(cancellationToken).ConfigureAwait(false);
+        if (IsInstalled) return;
+
+        var stagingDirectory = ToolDirectory + ".installing";
+        DeleteDirectory(stagingDirectory);
+        Directory.CreateDirectory(stagingDirectory);
+        try
+        {
+            await InstallFfmpegAsync(stagingDirectory, cancellationToken).ConfigureAwait(false);
+            await DownloadAsync(YtDlpRelease, stagingDirectory, cancellationToken).ConfigureAwait(false);
+            await DownloadAsync(GalleryDlRelease, stagingDirectory, cancellationToken).ConfigureAwait(false);
+            await InstallDenoAsync(stagingDirectory, cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            DeleteDirectory(ToolDirectory);
+            Directory.Move(stagingDirectory, ToolDirectory);
+        }
+        finally
+        {
+            try { DeleteDirectory(stagingDirectory); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private static async Task<FileStream> AcquireInstallLockAsync(CancellationToken cancellationToken)
+    {
+        var lockPath = Path.Combine(CacheDirectory, ".install.lock");
+        var deadline = DateTime.UtcNow + TimeSpan.FromMinutes(15);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33)
+            {
+                if (DateTime.UtcNow >= deadline)
+                    throw new TimeoutException("Another window is still setting up the media tools.", ex);
+                await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     private static async Task InstallFfmpegAsync(string directory, CancellationToken cancellationToken)
     {
         var archivePath = await DownloadAsync(FfmpegRelease, directory, cancellationToken).ConfigureAwait(false);
@@ -152,6 +198,11 @@ internal static class MediaToolSetup
 
     private static FileStream StartFile(string path) =>
         new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
+
+    private static void DeleteDirectory(string path)
+    {
+        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+    }
 
     private sealed record ReleaseAsset(string FileName, string Url, long Length, string Sha256);
 }
