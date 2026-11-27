@@ -28,6 +28,19 @@
     <Content Include="ThirdParty\AvalonDock-LICENSE.txt" Link="tools\notices\avalondock\LICENSE.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="IncludeRuntimeNotices" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE.TXT"
+                             Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="tools\notices\dotnet\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES.TXT"
+                             Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'"
+                             RelativePath="tools\notices\dotnet\THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE"
+                             Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.WindowsDesktop.App'"
+                             RelativePath="tools\notices\wpf\LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <Target Name="ValidateBundledTools" BeforeTargets="PrepareForPublish" Condition="'$(RequireBundledTools)' == 'true'">
     <ItemGroup>
       <RequiredTool Include="ffmpeg.exe;ffprobe.exe;yt-dlp.exe;gallery-dl.exe;deno.exe" />
