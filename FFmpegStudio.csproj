@@ -8,7 +8,7 @@
     <AssemblyName>blatant ffmpeg wrapper</AssemblyName>
     <AssemblyTitle>blatant ffmpeg wrapper</AssemblyTitle>
     <Product>blatant ffmpeg wrapper</Product>
-    <ApplicationIcon>Studio.ico</ApplicationIcon>
+    <ApplicationIcon>assets\Studio.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Dirkster.AvalonDock" Version="5.1.0" />
@@ -16,8 +16,9 @@
     <PackageReference Include="Dirkster.AvalonDock.Themes.Arc" Version="5.1.0" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Studio.ico" />
-    <Resource Include="StudioLogo.png" />
+    <ApplicationDefinition Include="src\App.xaml" />
+    <Resource Include="assets\Studio.ico" />
+    <Resource Include="assets\StudioLogo.png" />
     <Content Include="tools\*.exe;tools\*.dll;tools\ffpresets\*.ffpreset;tools\notices\**\*"
              Condition="'$(FetchMediaTools)' != 'true'"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
