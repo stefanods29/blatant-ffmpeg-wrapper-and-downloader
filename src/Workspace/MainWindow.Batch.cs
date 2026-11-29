@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -60,7 +61,7 @@ public partial class MainWindow
     private void ChooseConvertFiles(bool forceQueue = false)
     {
         if (job is not null) return;
-        var dialog = new OpenFileDialog { Title = "Choose media files", Multiselect = true, Filter = "All files|*.*" };
+        var dialog = new OpenFileDialog { Title = T("Choose media files"), Multiselect = true, Filter = T("All files") + "|*.*" };
         if (File.Exists(ConvertInput.Text))
             dialog.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(ConvertInput.Text))!;
         if (dialog.ShowDialog(GetWindow(ConvertPage) ?? this) == true) ReceiveConversionFiles(dialog.FileNames, forceQueue || batchMode);
@@ -84,11 +85,11 @@ public partial class MainWindow
 
         if (files.Count == 0)
         {
-            ReportError("Choose one or more media files. Folders are skipped.");
+            ReportError(T("Choose one or more media files. Folders are skipped."));
             return false;
         }
 
-        if (skipped > 0) WriteLog($"Skipped {skipped} folder(s) or unavailable files.");
+        if (skipped > 0) WriteLog(Format("Skipped {0} folder(s) or unavailable files.", skipped));
         if (!forceQueue && files.Count == 1)
         {
             ConvertInput.Text = files[0];
@@ -97,7 +98,7 @@ public partial class MainWindow
 
         int added = BatchView.AddFiles(files);
         SetBatchMode(true);
-        if (added == 0) WriteLog("Those files are already in the conversion queue.");
+        if (added == 0) WriteLog(T("Those files are already in the conversion queue."));
         UpdateConvertAction();
         return true;
     }
@@ -123,17 +124,18 @@ public partial class MainWindow
     {
         int count = BatchView.PendingItems().Count;
         ConvertQueueButton.Visibility = VisibleWhen(!batchMode && BatchView.HasItems);
-        ConvertQueueButton.Content = $"Open queue ({BatchView.Count})";
+        ConvertQueueButton.Content = Format("Open queue ({0})", BatchView.Count);
         ConvertQueueButton.IsEnabled = job is null;
         BrowseConvertInput.IsEnabled = job is null;
-        ConvertRun.IsEnabled = CanRunToolJob && (!batchMode || count > 0);
-        ConvertRun.Content = !batchMode ? "Convert" : count switch
+        ConvertNavigationButtons.IsEnabled = job is null;
+        ConvertRun.IsEnabled = CanRunToolJob && (batchMode ? count > 0 : ConvertPreset.SelectedItem is MediaProfile);
+        ConvertRun.Content = !batchMode ? T("Convert") : count switch
         {
-            0 => "Convert all",
-            1 => "Convert 1 file",
-            _ => $"Convert {count} files",
+            0 => T("Convert all"),
+            1 => T("Convert 1 file"),
+            _ => Format("Convert {0} files", count),
         };
-        AutomationProperties.SetName(ConvertRun, batchMode ? (string)ConvertRun.Content : "Convert file");
+        AutomationProperties.SetName(ConvertRun, batchMode ? (string)ConvertRun.Content : T("Convert file"));
     }
 
     private async Task ConvertBatchAsync(CancellationToken cancellationToken)
@@ -150,7 +152,7 @@ public partial class MainWindow
         {
             rows[change.Index].ApplyResult(change);
             if (change.State == BatchState.Running)
-                SetJobStatus($"Converting {change.Index + 1} of {rows.Count}");
+                SetJobStatus(Format("Converting {0} of {1}", change.Index + 1, rows.Count));
             else if (change.State is BatchState.Complete or BatchState.Failed)
                 JobProgress.Value = 100d * (change.Index + 1) / rows.Count;
         }
@@ -161,9 +163,8 @@ public partial class MainWindow
             else Dispatcher.Invoke(() => Update(change));
         }, WriteLog, cancellationToken);
 
-        string unit = result.Succeeded == 1 ? "file" : "files";
         jobCompletion = result.Failed == 0
-            ? $"Converted {result.Succeeded} {unit}"
-            : $"Converted {result.Succeeded} of {rows.Count} · {result.Failed} failed";
+            ? result.Succeeded == 1 ? T("Converted 1 file") : Format("Converted {0} files", result.Succeeded)
+            : Format("Converted {0} of {1} · {2} failed", result.Succeeded, rows.Count, result.Failed);
     }
 }

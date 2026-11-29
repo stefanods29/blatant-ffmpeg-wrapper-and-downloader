@@ -1,18 +1,18 @@
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
 public partial class AppearanceEditor : UserControl
 {
-    private const string ColorHelp = "Enter six hex digits, such as #77E7BE.";
     private static readonly (string Foreground, string Background, string Description, double Minimum)[] ContrastChecks =
     [
         ("TextBrush", "CanvasBrush", "workspace text", 4.5),
@@ -44,12 +44,12 @@ public partial class AppearanceEditor : UserControl
     {
         InitializeComponent();
 
-        ThemeChoice.ItemsSource = AppearanceSettings.Themes;
-        DensityChoice.ItemsSource = AppearanceSettings.Densities;
-        NavigationChoice.ItemsSource = AppearanceSettings.NavigationPositions;
-        StartupWorkspaceChoice.ItemsSource = AppearanceSettings.StartupWorkspaces;
-        PreviewPositionChoice.ItemsSource = AppearanceSettings.PreviewPositions;
-        ActivityPositionChoice.ItemsSource = AppearanceSettings.ActivityPositions;
+        SetChoices(ThemeChoice, AppearanceSettings.Themes);
+        SetChoices(DensityChoice, AppearanceSettings.Densities);
+        SetChoices(NavigationChoice, AppearanceSettings.NavigationPositions);
+        SetChoices(StartupWorkspaceChoice, AppearanceSettings.StartupWorkspaces);
+        SetChoices(PreviewPositionChoice, AppearanceSettings.PreviewPositions);
+        SetChoices(ActivityPositionChoice, AppearanceSettings.ActivityPositions);
 
         string[] fonts = Fonts.SystemFontFamilies.Select(font => font.Source)
             .Append(current.UiFont).Append(current.CodeFont)
@@ -101,20 +101,20 @@ public partial class AppearanceEditor : UserControl
         try
         {
             current = settings;
-            ThemeChoice.SelectedItem = settings.Theme;
+            ThemeChoice.SelectedValue = settings.Theme;
             SelectFont(UiFontChoice, settings.UiFont);
             SelectFont(CodeFontChoice, settings.CodeFont);
             TextScaleSlider.Value = settings.TextScale;
-            DensityChoice.SelectedItem = settings.Density;
+            DensityChoice.SelectedValue = settings.Density;
             CornerRadiusSlider.Value = settings.CornerRadius;
-            NavigationChoice.SelectedItem = settings.Navigation;
+            NavigationChoice.SelectedValue = settings.Navigation;
             NavigationWidthSlider.Value = settings.NavigationWidth;
             ShowNavigationIconsCheck.IsChecked = settings.ShowNavigationIcons;
             ShowNavigationOrder(settings.NavigationOrder);
-            StartupWorkspaceChoice.SelectedItem = settings.StartupWorkspace;
-            PreviewPositionChoice.SelectedItem = settings.PreviewPosition;
+            StartupWorkspaceChoice.SelectedValue = settings.StartupWorkspace;
+            PreviewPositionChoice.SelectedValue = settings.PreviewPosition;
             PreviewWidthSlider.Value = settings.PreviewWidth;
-            ActivityPositionChoice.SelectedItem = settings.ActivityPosition;
+            ActivityPositionChoice.SelectedValue = settings.ActivityPosition;
             ActivityHeightSlider.Value = settings.ActivityHeight;
             ShowDescriptionsCheck.IsChecked = settings.ShowDescriptions;
             ShowStatusBarCheck.IsChecked = settings.ShowStatusBar;
@@ -168,8 +168,14 @@ public partial class AppearanceEditor : UserControl
     {
         control.SelectionChanged += (_, _) =>
         {
-            if (!synchronizing && control.SelectedItem is string value) Emit(update(value));
+            if (!synchronizing && control.SelectedValue is string value) Emit(update(value));
         };
+    }
+
+    private static void SetChoices(Selector control, IEnumerable<string> choices)
+    {
+        control.SelectedValuePath = nameof(Choice.Key);
+        control.ItemsSource = choices.Select(key => new Choice(key)).ToArray();
     }
 
     private void WatchRange(Slider control, double minimum, double maximum, Func<int, AppearanceSettings> update)
@@ -206,10 +212,10 @@ public partial class AppearanceEditor : UserControl
 
     private void ShowNavigationOrder(string[] order)
     {
-        if (NavigationOrderList.Items.Cast<string>().SequenceEqual(order)) return;
-        var selected = NavigationOrderList.SelectedItem;
-        NavigationOrderList.ItemsSource = order;
-        NavigationOrderList.SelectedItem = selected;
+        if (NavigationOrderList.Items.OfType<Choice>().Select(item => item.Key).SequenceEqual(order)) return;
+        var selected = NavigationOrderList.SelectedValue;
+        SetChoices(NavigationOrderList, order);
+        NavigationOrderList.SelectedValue = selected;
         UpdateMoveButtons();
     }
 
@@ -243,7 +249,9 @@ public partial class AppearanceEditor : UserControl
     private PaletteRow AddPaletteRow(string key, string label)
     {
         var field = new StackPanel { Margin = new Thickness(0, 0, 0, 7) };
-        var caption = new TextBlock { Text = label };
+        string name = T(label);
+        string colorHelp = T("Enter six hex digits, such as #77E7BE.");
+        var caption = new TextBlock { Text = name };
         caption.SetResourceReference(StyleProperty, "FieldLabel");
         field.Children.Add(caption);
 
@@ -252,12 +260,12 @@ public partial class AppearanceEditor : UserControl
         inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var input = new TextBox { MaxLength = 7 };
-        AutomationProperties.SetName(input, label + " hex color");
+        AutomationProperties.SetName(input, Format("{0} hex color", name));
         AutomationProperties.SetAutomationId(input, "Palette" + key);
-        AutomationProperties.SetHelpText(input, ColorHelp);
+        AutomationProperties.SetHelpText(input, colorHelp);
         inputRow.Children.Add(input);
 
-        string chooseColor = "Choose " + label.ToLowerInvariant() + " color";
+        string chooseColor = Format("Choose {0} color", Code == "en" ? label.ToLowerInvariant() : name);
         var swatch = new Button { ToolTip = chooseColor };
         swatch.SetResourceReference(StyleProperty, "PaletteSwatch");
         AutomationProperties.SetName(swatch, chooseColor);
@@ -266,7 +274,7 @@ public partial class AppearanceEditor : UserControl
         inputRow.Children.Add(swatch);
         field.Children.Add(inputRow);
 
-        var error = new TextBlock { Text = ColorHelp, Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
+        var error = new TextBlock { Text = colorHelp, Margin = new Thickness(0, 5, 0, 0), Visibility = Visibility.Collapsed };
         error.SetResourceReference(StyleProperty, "Caption");
         AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
         field.Children.Add(error);
@@ -311,7 +319,7 @@ public partial class AppearanceEditor : UserControl
         var visibility = invalid ? Visibility.Visible : Visibility.Collapsed;
         if (row.Error.Visibility == visibility) return;
         row.Error.Visibility = visibility;
-        AutomationProperties.SetItemStatus(row.Input, invalid ? "Invalid hex color" : string.Empty);
+        AutomationProperties.SetItemStatus(row.Input, invalid ? T("Invalid hex color") : string.Empty);
         if (invalid) Announce(row.Error);
     }
 
@@ -328,14 +336,19 @@ public partial class AppearanceEditor : UserControl
                 double contrast = (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
                 if (contrast < minimum)
                 {
-                    string ratio = (Math.Floor(contrast * 100) / 100).ToString("0.00", CultureInfo.CurrentCulture);
-                    warnings.Add($"{description} ({ratio}:1, target {minimum:0.#}:1)");
+                    double ratio = Math.Floor(contrast * 100) / 100;
+                    warnings.Add(Format("{0} ({1:0.00}:1, target {2:0.#}:1)", T(description), ratio, minimum));
                 }
             }
         }
 
-        var message = warnings.Count == 0 ? string.Empty : "Low contrast for " + string.Join(", ", warnings.Take(3)) +
-            (warnings.Count > 3 ? $" and {warnings.Count - 3} more." : ".");
+        string detail = string.Join(", ", warnings.Take(3));
+        var message = warnings.Count switch
+        {
+            0 => string.Empty,
+            <= 3 => Format("Low contrast for {0}.", detail),
+            _ => Format("Low contrast for {0} and {1} more.", detail, warnings.Count - 3),
+        };
         if (ContrastFeedback.Text == message) return;
         ContrastFeedback.Text = message;
         ContrastNotice.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -377,7 +390,7 @@ public partial class AppearanceEditor : UserControl
             }
             else if (CommDlgExtendedError() != 0)
             {
-                SetFeedback("The Windows color picker could not open. Enter the hex value in the color field.");
+                SetFeedback(T("The Windows color picker could not open. Enter the hex value in the color field."));
             }
         }
         finally { pinnedColors.Free(); }
@@ -420,4 +433,9 @@ public partial class AppearanceEditor : UserControl
     }
 
     private sealed record PaletteRow(TextBox Input, Button Swatch, TextBlock Error);
+
+    private sealed record Choice(string Key)
+    {
+        public override string ToString() => T(Key);
+    }
 }

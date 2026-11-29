@@ -10,6 +10,7 @@ using AvalonDock;
 using AvalonDock.Layout;
 using AvalonDock.Serializer.Xml;
 using AvalonDock.Themes;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -30,12 +31,12 @@ internal sealed class PanelDock : IDisposable
         this.initialWidth = initialWidth;
         panels = new Dictionary<string, DockedView>(StringComparer.Ordinal)
         {
-            ["navigation"] = CreateView("Navigation", navigation, resources),
-            ["workspace"] = CreateView("Workspace", workspace, resources),
-            ["preview"] = CreateView("Command preview", preview, resources),
-            ["activity"] = CreateView("Activity", activity, resources)
+            ["navigation"] = CreateView(T("Navigation"), navigation, resources),
+            ["workspace"] = CreateView(T("Workspace"), workspace, resources),
+            ["preview"] = CreateView(T("Command preview"), preview, resources),
+            ["activity"] = CreateView(T("Activity"), activity, resources)
         };
-        AutomationProperties.SetName(manager, "Dockable workspace");
+        AutomationProperties.SetName(manager, T("Dockable workspace"));
 
         var main = CreatePanel("workspace");
         manager.Layout = new LayoutRoot { RootPanel = new LayoutPanel(new LayoutDocumentPane(main)) };

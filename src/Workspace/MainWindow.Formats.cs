@@ -1,49 +1,49 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
 public partial class MainWindow
 {
-    private bool pickedConvertType;
     private bool pickedDownloadType;
     private bool updatingFormatChoices;
-    private bool suggestingConvertType;
     private bool suggestingDownloadType;
     private FormatAvailability? formatAvailability;
     private string? formatToolPath;
     private int formatRevision;
     private string lastPreviewPosition = "Right";
 
+    private static readonly MediaProfile[] SubtitleProfiles =
+    [
+        new("SRT", "srt", ["-map", "0:s:0", "-c:s", "srt"], Muxer: "srt") { Encoders = ["srt"] },
+        new("ASS", "ass", ["-map", "0:s:0", "-c:s", "ass"], Muxer: "ass") { Encoders = ["ass"] },
+        new("WebVTT", "vtt", ["-map", "0:s:0", "-c:s", "webvtt"], Muxer: "webvtt") { Encoders = ["webvtt"] },
+        new("TTML", "ttml", ["-map", "0:s:0", "-c:s", "ttml"], Muxer: "ttml") { Encoders = ["ttml"] },
+    ];
+
+    private static readonly MediaProfile[] DataProfiles =
+    [
+        new("FFmpeg metadata", "ffmeta", ["-map_metadata", "0"], Muxer: "ffmetadata"),
+        new("MD5 checksum", "md5", [], Muxer: "md5"),
+        new("Frame MD5", "framemd5", [], Muxer: "framemd5"),
+        new("SHA-256 checksum", "sha256", ["-hash", "sha256"], Muxer: "hash"),
+        new("CRC checksum", "crc", [], Muxer: "crc"),
+    ];
+
     private void InitializeFormatChoices()
     {
         var kinds = Enum.GetValues<DownloadKind>();
-        ConvertKindBox.ItemsSource = kinds;
         DownloadKindBox.ItemsSource = kinds;
-        ConvertKindBox.SelectedIndex = 0;
         DownloadKindBox.SelectedIndex = 0;
-        UpdateConvertFormats();
+        SetConvertCategory(FormatCategory.Video);
         UpdateDownloadFormats();
     }
 
     private void BindFormatChoices()
     {
-        ConvertInput.TextChanged += (_, _) =>
-        {
-            if (!pickedConvertType && MediaProfiles.SuggestKind(ConvertInput.Text.Trim()) is { } kind)
-            {
-                suggestingConvertType = true;
-                try { ConvertKindBox.SelectedItem = kind; }
-                finally { suggestingConvertType = false; }
-            }
-            SuggestOutput();
-        };
-        ConvertKindBox.SelectionChanged += (_, _) =>
-        {
-            if (!suggestingConvertType) pickedConvertType = true;
-            UpdateConvertFormats();
-        };
+        ConvertInput.TextChanged += (_, _) => SuggestOutput();
         ConvertPreset.SelectionChanged += (_, _) =>
         {
             if (!updatingFormatChoices) ConvertFormatChanged();
@@ -69,24 +69,65 @@ public partial class MainWindow
         Loaded += async (_, _) => await ReadAvailableFormatsAsync();
     }
 
-    private void UpdateConvertFormats()
+    private void SetConvertCategory(FormatCategory category, MediaProfile? profile = null)
     {
-        if (ConvertKindBox.SelectedItem is not DownloadKind kind) return;
+        conversionCategory = category;
+        UpdateConvertFormats(profile, keepSelection: false);
+        if (IsLoaded) _ = LoadFormatCatalogAsync();
+    }
+
+    private void UpdateConvertFormats(MediaProfile? preferred = null, bool keepSelection = true)
+    {
         var current = ConvertPreset.SelectedItem as MediaProfile;
-        var choices = AvailableProfiles(MediaProfiles.ForConvert(kind));
+        var desired = preferred ?? (keepSelection ? current : null);
+        var choices = GetGuidedConvertProfiles(conversionCategory);
+        var selected = choices.FirstOrDefault(choice => SameConvertProfile(choice, desired));
+        if (selected is null && preferred is not null)
+            selected = choices.FirstOrDefault(choice => choice.Muxer == preferred.Muxer && choice.Extension == preferred.Extension);
+        selected ??= choices.FirstOrDefault();
         updatingFormatChoices = true;
         try
         {
             ConvertPreset.ItemsSource = choices;
-            ConvertPreset.SelectedItem = current is not null && choices.Contains(current) ? current : choices[0];
+            ConvertPreset.SelectedItem = selected;
+            ConvertPreset.IsEnabled = selected is not null;
         }
         finally { updatingFormatChoices = false; }
-        ConvertFormatChanged(current != ConvertPreset.SelectedItem as MediaProfile);
+        ConvertFormatChanged(reviseManualPath: !SameConvertProfile(current, selected));
     }
+
+    private IReadOnlyList<MediaProfile> GetGuidedConvertProfiles(FormatCategory category)
+    {
+        var curated = GetCuratedConvertProfiles(category);
+        var keys = curated.Select(profile => (profile.Muxer, profile.Extension)).ToHashSet();
+        var discovered = CatalogConvertProfiles(category).Where(profile => keys.Add((profile.Muxer, profile.Extension)));
+        return [.. curated.Where(profile => !MediaProfiles.IsCustom(profile)), .. discovered, .. curated.Where(MediaProfiles.IsCustom)];
+    }
+
+    private IReadOnlyList<MediaProfile> GetCuratedConvertProfiles(FormatCategory category) => AvailableProfiles(category switch
+    {
+        FormatCategory.Video => MediaProfiles.ForConvert(DownloadKind.Video),
+        FormatCategory.Audio => MediaProfiles.ForConvert(DownloadKind.Audio),
+        FormatCategory.Image => MediaProfiles.ForConvert(DownloadKind.Image),
+        FormatCategory.Subtitles => SubtitleProfiles,
+        _ => DataProfiles,
+    });
+
+    private static bool SameConvertProfile(MediaProfile? first, MediaProfile? second) => ReferenceEquals(first, second)
+        || (first is not null && second is not null && first.Name == second.Name && first.Extension == second.Extension && first.Muxer == second.Muxer);
 
     private void ConvertFormatChanged(bool reviseManualPath = true)
     {
-        if (ConvertPreset.SelectedItem is not MediaProfile profile) return;
+        ConvertVideoFilter.IsEnabled = conversionCategory is FormatCategory.Video or FormatCategory.Image;
+        UpdateConvertAction();
+        if (ConvertPreset.SelectedItem is not MediaProfile profile)
+        {
+            ConvertFormatHint.Text = T("No guided output formats are available for this file type.");
+            ConvertFormatHint.Visibility = Visibility.Visible;
+            if (!batchMode) ConvertPreview.Text = "";
+            SuggestOutput();
+            return;
+        }
         if (reviseManualPath && profile.Extension.Length > 0 && !string.IsNullOrWhiteSpace(ConvertOutput.Text)
             && ConvertOutput.Text != suggestedOutput)
         {
@@ -99,15 +140,14 @@ public partial class MainWindow
         }
 
         ConvertFormatHint.Text = MediaProfiles.IsCustom(profile)
-            ? "Enter a filename with the extension you want. Add FFmpeg arguments under More options if needed."
-            : ConvertKindBox.SelectedItem switch
+            ? T("Enter a filename with the extension you want. Add FFmpeg arguments under More options if needed.")
+            : conversionCategory switch
             {
-                DownloadKind.Image => "For videos, this saves a single frame.",
-                DownloadKind.Audio => "For videos, this saves the audio track.",
+                FormatCategory.Image => T("For videos, this saves a single frame."),
+                FormatCategory.Audio => T("For videos, this saves the audio track."),
                 _ => ""
             };
         ConvertFormatHint.Visibility = VisibleWhen(ConvertFormatHint.Text.Length > 0);
-        ConvertVideoFilter.IsEnabled = ConvertKindBox.SelectedItem is not DownloadKind.Audio;
         SuggestOutput();
     }
 
@@ -137,9 +177,16 @@ public partial class MainWindow
 
     private async Task ReadAvailableFormatsAsync()
     {
+        if (!IsLoaded) return;
         var executable = FindTool("ffmpeg");
-        if (string.Equals(executable, formatToolPath, StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(executable, formatToolPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = LoadFormatCatalogAsync();
+            return;
+        }
         formatToolPath = executable;
+        formatAvailability = null;
+        _ = LoadFormatCatalogAsync();
         int revision = ++formatRevision;
         if (executable is null)
         {
@@ -157,22 +204,24 @@ public partial class MainWindow
             var muxers = ReadFormatNamesAsync(executable, encoders: false, timeout.Token);
             var encoders = ReadFormatNamesAsync(executable, encoders: true, timeout.Token);
             await Task.WhenAll(muxers, encoders);
-            if (muxers.Result.Count > 0 && encoders.Result.Count > 0)
-                availability = new FormatAvailability(muxers.Result, encoders.Result);
+            if (muxers.Result is { } supportedMuxers && encoders.Result is { } supportedEncoders)
+                availability = new FormatAvailability(supportedMuxers, supportedEncoders);
         }
         catch (Exception error) when (error is IOException or Win32Exception or OperationCanceledException or InvalidOperationException)
         {
-            WriteLog("Could not check which formats this FFmpeg build supports. Showing the full format list.");
+            WriteLog(T("Could not check which formats this FFmpeg build supports. Showing the full format list."));
         }
 
         if (revision != formatRevision || !IsLoaded) return;
         formatAvailability = availability;
         UpdateConvertFormats();
+        if (selectedCatalogEntry is { } entry && FormatCatalogPage.Visibility == Visibility.Visible)
+            SetFormatDetails(entry);
         UpdateDownloadFormats();
         RefreshBatchFormats();
     }
 
-    private static async Task<HashSet<string>> ReadFormatNamesAsync(string executable, bool encoders, CancellationToken token)
+    private static async Task<HashSet<string>?> ReadFormatNamesAsync(string executable, bool encoders, CancellationToken token)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         var result = await MediaProcess.RunAsync(new ProcessRequest(executable, ["-hide_banner", encoders ? "-encoders" : "-muxers"]), line =>
@@ -183,8 +232,7 @@ public partial class MainWindow
                 : parts[0][0] == 'E';
             if (isEntry) names.UnionWith(parts[1].Split(','));
         }, null, token);
-        if (result.ExitCode != 0) names.Clear();
-        return names;
+        return result.ExitCode == 0 ? names : null;
     }
 
     private sealed record FormatAvailability(HashSet<string> Muxers, HashSet<string> Encoders)

@@ -1,6 +1,7 @@
 <UserControl x:Class="FFmpegStudio.AppearanceEditor"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:FFmpegStudio.Localization"
              SizeChanged="OnSizeChanged">
     <UserControl.Resources>
         <Style x:Key="AppearanceSection" TargetType="Border">
@@ -120,9 +121,9 @@
             <Border Style="{StaticResource AppearanceSection}" Padding="12,9,12,5" Background="{DynamicResource RailBrush}">
                 <StackPanel>
                     <WrapPanel>
-                        <Button x:Name="ImportButton" Content="Import profile…" Margin="0,0,6,4" />
-                        <Button x:Name="ExportButton" Content="Export profile…" Margin="0,0,6,4" />
-                        <Button x:Name="ResetButton" Content="Reset appearance" Margin="0,0,0,4" />
+                        <Button x:Name="ImportButton" Content="{loc:Loc 'Import profile…'}" Margin="0,0,6,4" />
+                        <Button x:Name="ExportButton" Content="{loc:Loc 'Export profile…'}" Margin="0,0,6,4" />
+                        <Button x:Name="ResetButton" Content="{loc:Loc 'Reset appearance'}" Margin="0,0,0,4" />
                     </WrapPanel>
                     <TextBlock x:Name="Feedback" Style="{DynamicResource Caption}" Margin="0,7,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
@@ -143,24 +144,24 @@
                 <StackPanel>
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
-                            <TextBlock Text="Theme and palette" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock Text="Theme" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="Theme" />
+                            <TextBlock Text="{loc:Loc 'Theme and palette'}" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="{loc:Loc 'Theme'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="ThemeChoice" AutomationProperties.Name="{loc:Loc 'Theme'}" />
                             <Border x:Name="ContrastNotice" Visibility="Collapsed" Margin="0,9,0,0" Padding="8"
                                     Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
                                     BorderBrush="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" BorderThickness="1">
                                 <StackPanel>
                                     <TextBlock x:Name="ContrastFeedback" Style="{DynamicResource Caption}" AutomationProperties.LiveSetting="Polite"
                                                Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" />
-                                    <Button x:Name="ContrastResetButton" Style="{x:Null}" Content="Restore defaults…"
+                                    <Button x:Name="ContrastResetButton" Style="{x:Null}" Content="{loc:Loc 'Restore defaults…'}"
                                             Foreground="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"
                                             Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"
                                             MinHeight="30" Padding="8,0" HorizontalAlignment="Left" Margin="0,6,0,0" />
                                 </StackPanel>
                             </Border>
-                            <Expander x:Name="PaletteExpander" Header="Edit palette" Margin="0,9,0,0">
+                            <Expander x:Name="PaletteExpander" Header="{loc:Loc 'Edit palette'}" Margin="0,9,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Enter a hex color or choose a swatch to create a custom theme."
+                                    <TextBlock Text="{loc:Loc 'Enter a hex color or choose a swatch to create a custom theme.'}"
                                                Style="{DynamicResource Caption}" Margin="0,0,0,10" />
                                     <StackPanel x:Name="PaletteRows" />
                                 </StackPanel>
@@ -170,16 +171,16 @@
 
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
-                            <TextBlock Text="Typography" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="{loc:Loc 'Typography'}" Style="{DynamicResource SectionTitle}" Margin="0,0,0,11" AutomationProperties.HeadingLevel="Level2" />
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=TextScaleSlider, StringFormat={}{0:0}%}" />
-                                <TextBlock Text="Text scale" Style="{DynamicResource FieldLabel}" Margin="0" />
+                                <TextBlock Text="{loc:Loc 'Text scale'}" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
-                            <Slider x:Name="TextScaleSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Text scale percentage" Margin="0,2,0,8" />
-                            <TextBlock Text="Interface font" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="UiFontChoice" AutomationProperties.Name="Interface font" Margin="0,0,0,10" />
-                            <TextBlock Text="Command and log font" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="CodeFontChoice" AutomationProperties.Name="Command and log font" />
+                            <Slider x:Name="TextScaleSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="{loc:Loc 'Text scale percentage'}" Margin="0,2,0,8" />
+                            <TextBlock Text="{loc:Loc 'Interface font'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="UiFontChoice" AutomationProperties.Name="{loc:Loc 'Interface font'}" Margin="0,0,0,10" />
+                            <TextBlock Text="{loc:Loc 'Command and log font'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="CodeFontChoice" AutomationProperties.Name="{loc:Loc 'Command and log font'}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -187,70 +188,70 @@
                 <StackPanel x:Name="SecondarySections" Grid.Column="2">
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
-                            <TextBlock Text="Layout" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock x:Name="DockingLayoutNote" Text="Use Layouts to arrange the live panels. These placement settings define the classic layout and reset defaults."
+                            <TextBlock Text="{loc:Loc 'Layout'}" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock x:Name="DockingLayoutNote" Text="{loc:Loc 'Use Layouts to arrange the live panels. These placement settings define the classic layout and reset defaults.'}"
                                        Style="{DynamicResource Caption}" Margin="0,0,0,12" Visibility="Collapsed" />
-                            <TextBlock Text="Control density" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="DensityChoice" AutomationProperties.Name="Control density" Margin="0,0,0,10" />
+                            <TextBlock Text="{loc:Loc 'Control density'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="DensityChoice" AutomationProperties.Name="{loc:Loc 'Control density'}" Margin="0,0,0,10" />
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=CornerRadiusSlider, StringFormat={}{0:0} px}" />
-                                <TextBlock Text="Corner radius" Style="{DynamicResource FieldLabel}" Margin="0" />
+                                <TextBlock Text="{loc:Loc 'Corner radius'}" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
-                            <Slider x:Name="CornerRadiusSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Corner radius in pixels" />
+                            <Slider x:Name="CornerRadiusSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="{loc:Loc 'Corner radius in pixels'}" />
 
                             <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,11" />
-                            <TextBlock Text="Navigation position" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="NavigationChoice" AutomationProperties.Name="Navigation position" Margin="0,0,0,10" />
+                            <TextBlock Text="{loc:Loc 'Navigation position'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="NavigationChoice" AutomationProperties.Name="{loc:Loc 'Navigation position'}" Margin="0,0,0,10" />
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=NavigationWidthSlider, StringFormat={}{0:0} px}" />
-                                <TextBlock Text="Navigation width" Style="{DynamicResource FieldLabel}" Margin="0" />
+                                <TextBlock Text="{loc:Loc 'Navigation width'}" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
-                            <Slider x:Name="NavigationWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Navigation width in pixels" />
-                            <CheckBox x:Name="ShowNavigationIconsCheck" Content="Show navigation icons" Margin="0,7,0,0" />
-                            <Expander Header="Reorder workspaces" Margin="0,7,0,0">
+                            <Slider x:Name="NavigationWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="{loc:Loc 'Navigation width in pixels'}" />
+                            <CheckBox x:Name="ShowNavigationIconsCheck" Content="{loc:Loc 'Show navigation icons'}" Margin="0,7,0,0" />
+                            <Expander Header="{loc:Loc 'Reorder workspaces'}" Margin="0,7,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="Reorder Convert and Download, or change the order within Tools."
+                                    <TextBlock Text="{loc:Loc 'Reorder Convert and Download, or change the order within Tools.'}"
                                                Style="{DynamicResource Caption}" Margin="0,0,0,7" />
-                                    <ListBox x:Name="NavigationOrderList" AutomationProperties.Name="Workspace order"
+                                    <ListBox x:Name="NavigationOrderList" AutomationProperties.Name="{loc:Loc 'Workspace order'}"
                                              ItemContainerStyle="{StaticResource WorkspaceOrderItem}"
                                              Background="{DynamicResource FieldBrush}" Foreground="{DynamicResource TextBrush}"
                                              BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" />
                                     <WrapPanel Margin="0,6,0,0">
-                                        <Button x:Name="MoveWorkspaceEarlier" Content="Move up" AutomationProperties.Name="Move selected workspace up"
+                                        <Button x:Name="MoveWorkspaceEarlier" Content="{loc:Loc 'Move up'}" AutomationProperties.Name="{loc:Loc 'Move selected workspace up'}"
                                                 IsEnabled="False" Margin="0,0,6,0" />
-                                        <Button x:Name="MoveWorkspaceLater" Content="Move down" AutomationProperties.Name="Move selected workspace down" IsEnabled="False" />
+                                        <Button x:Name="MoveWorkspaceLater" Content="{loc:Loc 'Move down'}" AutomationProperties.Name="{loc:Loc 'Move selected workspace down'}" IsEnabled="False" />
                                     </WrapPanel>
                                 </StackPanel>
                             </Expander>
 
                             <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,11" />
-                            <TextBlock Text="Conversion preview position" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="PreviewPositionChoice" AutomationProperties.Name="Conversion preview position" Margin="0,0,0,10" />
+                            <TextBlock Text="{loc:Loc 'Conversion preview position'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="PreviewPositionChoice" AutomationProperties.Name="{loc:Loc 'Conversion preview position'}" Margin="0,0,0,10" />
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=PreviewWidthSlider, StringFormat={}{0:0}%}" />
-                                <TextBlock Text="Preview width" Style="{DynamicResource FieldLabel}" Margin="0" />
+                                <TextBlock Text="{loc:Loc 'Preview width'}" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
-                            <Slider x:Name="PreviewWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Preview width percentage" />
-                            <TextBlock Text="Activity log position" Style="{DynamicResource FieldLabel}" Margin="0,8,0,7" />
-                            <ComboBox x:Name="ActivityPositionChoice" AutomationProperties.Name="Activity log position" Margin="0,0,0,10" />
+                            <Slider x:Name="PreviewWidthSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="{loc:Loc 'Preview width percentage'}" />
+                            <TextBlock Text="{loc:Loc 'Activity log position'}" Style="{DynamicResource FieldLabel}" Margin="0,8,0,7" />
+                            <ComboBox x:Name="ActivityPositionChoice" AutomationProperties.Name="{loc:Loc 'Activity log position'}" Margin="0,0,0,10" />
                             <DockPanel>
                                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Caption}" Text="{Binding Value, ElementName=ActivityHeightSlider, StringFormat={}{0:0} px}" />
-                                <TextBlock Text="Activity log height" Style="{DynamicResource FieldLabel}" Margin="0" />
+                                <TextBlock Text="{loc:Loc 'Activity log height'}" Style="{DynamicResource FieldLabel}" Margin="0" />
                             </DockPanel>
-                            <Slider x:Name="ActivityHeightSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="Activity log height in pixels" />
+                            <Slider x:Name="ActivityHeightSlider" Style="{StaticResource AppearanceSlider}" AutomationProperties.Name="{loc:Loc 'Activity log height in pixels'}" />
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource AppearanceSection}">
                         <StackPanel>
-                            <TextBlock Text="Behavior" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock Text="Startup workspace" Style="{DynamicResource FieldLabel}" />
-                            <ComboBox x:Name="StartupWorkspaceChoice" AutomationProperties.Name="Startup workspace" Margin="0,0,0,11" />
-                            <CheckBox x:Name="ShowDescriptionsCheck" Content="Show workspace descriptions" Margin="0,0,0,10" />
-                            <CheckBox x:Name="ShowStatusBarCheck" Content="Show status bar" Margin="0,0,0,10" />
-                            <CheckBox x:Name="WrapLogsCheck" Content="Wrap long log lines" Margin="0,0,0,10" />
-                            <CheckBox x:Name="AutoScrollCheck" Content="Follow the latest log output" Margin="0,0,0,10" />
-                            <CheckBox x:Name="RememberWindowCheck" Content="Remember window size and position" />
+                            <TextBlock Text="{loc:Loc 'Behavior'}" Style="{DynamicResource SectionTitle}" AutomationProperties.HeadingLevel="Level2" />
+                            <TextBlock Text="{loc:Loc 'Startup workspace'}" Style="{DynamicResource FieldLabel}" />
+                            <ComboBox x:Name="StartupWorkspaceChoice" AutomationProperties.Name="{loc:Loc 'Startup workspace'}" Margin="0,0,0,11" />
+                            <CheckBox x:Name="ShowDescriptionsCheck" Content="{loc:Loc 'Show workspace descriptions'}" Margin="0,0,0,10" />
+                            <CheckBox x:Name="ShowStatusBarCheck" Content="{loc:Loc 'Show status bar'}" Margin="0,0,0,10" />
+                            <CheckBox x:Name="WrapLogsCheck" Content="{loc:Loc 'Wrap long log lines'}" Margin="0,0,0,10" />
+                            <CheckBox x:Name="AutoScrollCheck" Content="{loc:Loc 'Follow the latest log output'}" Margin="0,0,0,10" />
+                            <CheckBox x:Name="RememberWindowCheck" Content="{loc:Loc 'Remember window size and position'}" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

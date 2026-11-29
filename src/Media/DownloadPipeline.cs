@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -92,7 +93,7 @@ internal static class DownloadPipeline
         cancellationToken.ThrowIfCancellationRequested();
         bool keepOriginal = MediaProfiles.KeepsOriginal(request.Profile);
         if (!keepOriginal && string.IsNullOrWhiteSpace(executable))
-            throw new FileNotFoundException("ffmpeg was not found. Set its location under Tools.");
+            throw new FileNotFoundException(Format("{0} was not found. Set its location under Tools.", "ffmpeg"));
 
         string extension = request.Profile.Extension;
         List<string> options = [.. request.Profile.OutputOptions()];
@@ -126,7 +127,7 @@ internal static class DownloadPipeline
                     Report($"Encoding {Path.GetFileName(source)} as {actualExtension} with FFmpeg…");
                     var result = await EncodeAsync(executable!, source, options, staged, Report, cancellationToken);
                     if (result.ExitCode != 0)
-                        throw new InvalidOperationException($"FFmpeg exited with code {result.ExitCode}. See Activity for details.");
+                        throw new InvalidOperationException(Format("{0} exited with code {1}. See Activity for details.", "FFmpeg", result.ExitCode));
                 }
 
                 if (!File.Exists(staged) || new FileInfo(staged).Length == 0)

@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -143,14 +144,14 @@ public partial class LayoutSwitcher : UserControl
         NoLayoutsMessage.Visibility = layouts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SavedLayoutsSection.Visibility = layouts.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        ModeButton.Content = arranging ? "Return to classic" : "Arrange panels";
+        ModeButton.Content = T(arranging ? "Return to classic" : "Arrange panels");
         ResetDockingButton.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
         DockingSection.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
         ModeSummary.Text = arranging
-            ? (active is null ? "Drag panel tabs to dock or float them." : $"Working from {active}. Drag panel tabs to dock or float them.")
-            : "Using the classic workspace layout.";
+            ? active is null ? T("Drag panel tabs to dock or float them.") : Format("Working from {0}. Drag panel tabs to dock or float them.", active)
+            : T("Using the classic workspace layout.");
         LayoutGlyph.SetResourceReference(Shape.StrokeProperty, arranging ? "AccentBrush" : "MutedBrush");
-        AutomationProperties.SetItemStatus(LayoutsButton, arranging ? "Arrange mode" : "Classic mode");
+        AutomationProperties.SetItemStatus(LayoutsButton, T(arranging ? "Arrange mode" : "Classic mode"));
 
         if (pendingSaveName is not null)
         {
@@ -214,6 +215,6 @@ public partial class LayoutSwitcher : UserControl
 
     private sealed record PanelOption(string Id, string Label)
     {
-        public override string ToString() => Label;
+        public override string ToString() => T(Label);
     }
 }

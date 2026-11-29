@@ -1,4 +1,5 @@
 using System.IO;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -7,7 +8,7 @@ internal sealed record MediaProfile(
 {
     internal IReadOnlyList<string> Encoders { get; init; } = [];
 
-    public override string ToString() => Name;
+    public override string ToString() => T(Name);
 
     internal IEnumerable<string> OutputOptions(string filter = "")
     {

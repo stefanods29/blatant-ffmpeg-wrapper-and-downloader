@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -50,7 +51,7 @@ public partial class BatchQueueView : UserControl
 
     internal bool HasItems => items.Count != 0;
     internal int Count => items.Count;
-    private string QueueName => IsLinkQueue ? "Download queue" : "Conversion queue";
+    private string QueueName => T(IsLinkQueue ? "Download queue" : "Conversion queue");
 
     internal string OutputFolder
     {
@@ -179,22 +180,21 @@ public partial class BatchQueueView : UserControl
     private void UpdateSourceMode()
     {
         SetLinkInputVisible(IsLinkQueue);
-        AddFilesButton.Content = IsLinkQueue ? "Add more links…" : "Add files…";
-        AutomationProperties.SetName(AddFilesButton, IsLinkQueue ? "Add more links" : "Add files to queue");
-        SingleModeButton.Content = IsLinkQueue ? "Single link" : "Single file";
-        AutomationProperties.SetName(SingleModeButton, IsLinkQueue ? "Switch to single-link download" : "Switch to single-file conversion");
+        AddFilesButton.Content = T(IsLinkQueue ? "Add more links…" : "Add files…");
+        AutomationProperties.SetName(AddFilesButton, T(IsLinkQueue ? "Add more links" : "Add files to queue"));
+        SingleModeButton.Content = T(IsLinkQueue ? "Single link" : "Single file");
+        AutomationProperties.SetName(SingleModeButton, T(IsLinkQueue ? "Switch to single-link download" : "Switch to single-file conversion"));
 
-        OutputFolderLabel.Text = IsLinkQueue ? "Save to folder (required)" : "Output folder (optional)";
-        OutputFolderBox.ToolTip = IsLinkQueue ? "Choose a folder to save the downloads." : "Leave blank to save beside each source file.";
+        OutputFolderLabel.Text = T(IsLinkQueue ? "Save to folder (required)" : "Output folder (optional)");
+        OutputFolderBox.ToolTip = T(IsLinkQueue ? "Choose a folder to save the downloads." : "Leave blank to save beside each source file.");
         AutomationProperties.SetHelpText(OutputFolderBox, (string)OutputFolderBox.ToolTip);
-        AutomationProperties.SetName(OutputFolderBox, IsLinkQueue ? "Save to folder" : "Batch output folder");
-        AutomationProperties.SetName(BrowseFolderButton, IsLinkQueue ? "Browse for download folder" : "Browse for batch output folder");
+        AutomationProperties.SetName(OutputFolderBox, T(IsLinkQueue ? "Save to folder" : "Batch output folder"));
+        AutomationProperties.SetName(BrowseFolderButton, T(IsLinkQueue ? "Browse for download folder" : "Browse for batch output folder"));
 
-        string sources = IsLinkQueue ? "links" : "files";
-        AutomationProperties.SetName(BulkTypeBox, $"Output type for all {sources}");
-        AutomationProperties.SetName(BulkFormatBox, $"Output format for all {sources}");
+        AutomationProperties.SetName(BulkTypeBox, T(IsLinkQueue ? "Output type for all links" : "Output type for all files"));
+        AutomationProperties.SetName(BulkFormatBox, T(IsLinkQueue ? "Output format for all links" : "Output format for all files"));
         AutomationProperties.SetName(QueueItems, QueueName);
-        EmptyState.Text = IsLinkQueue ? "Added links will appear here." : "Drop media files here or choose Add files to start the queue.";
+        EmptyState.Text = T(IsLinkQueue ? "Added links will appear here." : "Drop media files here or choose Add files to start the queue.");
         RefreshQueue();
     }
 
@@ -206,8 +206,12 @@ public partial class BatchQueueView : UserControl
 
     private void RefreshQueue()
     {
-        string source = IsLinkQueue ? "link" : "file";
-        QueueTitle.Text = Count switch { 0 => QueueName, 1 => $"1 {source} in queue", _ => $"{Count} {source}s in queue" };
+        QueueTitle.Text = Count switch
+        {
+            0 => QueueName,
+            1 => T(IsLinkQueue ? "1 link in queue" : "1 file in queue"),
+            _ => Format(IsLinkQueue ? "{0} links in queue" : "{0} files in queue", Count),
+        };
         EmptyState.Visibility = HasItems ? Visibility.Collapsed : Visibility.Visible;
         if (IsLinkQueue && !HasItems) SetLinkInputVisible(true);
         UpdateActions();
@@ -368,24 +372,24 @@ internal sealed class BatchQueueItem : INotifyPropertyChanged
         }
     }
 
-    public string? FormatName => selectedFormat?.Name;
+    public string? FormatName => selectedFormat is { } format ? T(format.Name) : null;
 
     internal BatchState State { get; private set; } = BatchState.Ready;
     internal MediaProfile? SelectedFormat => selectedFormat;
-    internal MediaProfile Profile => selectedFormat ?? throw new InvalidOperationException("Choose an output format before converting.");
+    internal MediaProfile Profile => selectedFormat ?? throw new InvalidOperationException(T("Choose an output format before converting."));
 
-    public string StatusText => State switch
+    public string StatusText => T(State switch
     {
         BatchState.Running => isLink ? "Downloading…" : "Converting…",
         BatchState.Complete => "Completed",
         BatchState.Failed => "Failed",
         BatchState.Canceled => "Canceled",
         _ => selectedFormat is null ? "Choose a format" : "Ready",
-    };
+    });
 
     public string? Detail => errorMessage is not null && outputPath is not null
         ? $"{errorMessage}{Environment.NewLine}{outputPath}"
-        : errorMessage ?? outputPath ?? (HasFormats ? null : "Choose another output type to see available formats.");
+        : errorMessage ?? outputPath ?? (HasFormats ? null : T("Choose another output type to see available formats."));
 
     public string DetailName => (State switch
     {

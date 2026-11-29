@@ -13,9 +13,12 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
+using FFmpegStudio.Localization;
 using Microsoft.Win32;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -33,8 +36,9 @@ public partial class MainWindow : Window
     private bool gracefulStop;
     private bool stopping;
     private bool closeAfterJob;
+    private bool showJobStatusInHeader;
     private string suggestedOutput = "";
-    private (Button Button, FrameworkElement Page, string Title, string Description)[] pages = [];
+    private (FrameworkElement Button, FrameworkElement Page, string Title, string Description)[] pages = [];
 
 #if PUBLIC_RELEASE
     private CancellationTokenSource? toolSetup;
@@ -57,7 +61,10 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        LoadSettings();
+        AppLanguage.Configure(settings.Language);
         InitializeComponent();
+        Language = XmlLanguage.GetLanguage(AppLanguage.Code);
         SourceInitialized += (_, _) => SetTitleBarTheme(this);
         Closing += OnClosing;
         Closed += (_, _) =>
@@ -68,17 +75,19 @@ public partial class MainWindow : Window
         logTimer.Start();
         pages =
         [
-            (ConvertNav, ConvertPage, "Convert", "Choose or drop files, then pick the formats you want to save."),
-            (DownloadNav, DownloadPage, "Download", "Paste links and choose how to save them."),
-            (CommandNav, CommandPage, "Command editor", "Run FFmpeg or FFprobe with your own arguments."),
-            (InspectNav, InspectPage, "Media inspector", "Read a file’s streams, metadata, chapters, and container details."),
-            (ReferenceNav, ReferencePage, "FFmpeg reference", "Browse the features and options in your installed build."),
-            (AppearanceNav, AppearancePage, "Appearance", "Change the theme, typography, and layout."),
+            (ConvertNav, ConvertPage, T("Convert"), T("Choose or drop files, then pick the formats you want to save.")),
+            (DownloadNav, DownloadPage, T("Download"), T("Paste links and choose how to save them.")),
+            (CommandNav, CommandPage, T("Command editor"), T("Run FFmpeg or FFprobe with your own arguments.")),
+            (InspectNav, InspectPage, T("Media inspector"), T("Read a file’s streams, metadata, chapters, and container details.")),
+            (ReferenceNav, ReferencePage, T("FFmpeg reference"), T("Browse the features and options in your installed build.")),
+            (AppearanceNav, AppearancePage, T("Appearance"), T("Change the theme, typography, and layout.")),
         ];
         foreach (var entry in pages)
         {
-            entry.Button.Click += (_, _) => ShowPage(entry.Page);
+            if (entry.Button is Button button) button.Click += (_, _) => ShowPage(entry.Page);
         }
+        InitializeConvertNavigation();
+        InitializeFormatCatalog();
 
         InitializeFormatChoices();
         InitializeBatch();
@@ -95,12 +104,12 @@ public partial class MainWindow : Window
         BindButtons();
         BindFormatChoices();
         BindKeyboardShortcuts();
-        LoadSettings();
+        UpdateToolStatus();
         InitializeAppearance();
         InitializeDockLayouts();
         UpdateConvertPreview();
         SetBusy(false);
-        SetJobStatus("Ready");
+        SetJobStatus(T("Ready"), showInHeader: false);
 #if PUBLIC_RELEASE
         Loaded += OnPublicReleaseLoaded;
         ToolSetupRetryButton.Click += async (_, _) => await RunToolSetupAsync();
@@ -123,7 +132,7 @@ public partial class MainWindow : Window
 
         ToolSetupRetryButton.Visibility = Visibility.Collapsed;
         ToolSetupProgress.Visibility = Visibility.Visible;
-        ToolSetupStatus.Text = "Downloading media tools for first launch…";
+        ToolSetupStatus.Text = T("Downloading media tools for first launch…");
         ToolSetupBanner.Visibility = Visibility.Visible;
         AnnounceStatus(ToolSetupStatus);
         try
@@ -135,9 +144,9 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or TimeoutException)
         {
             ToolSetupRetryButton.Visibility = Visibility.Visible;
-            ToolSetupStatus.Text = "Tool setup failed. See Activity for details.";
+            ToolSetupStatus.Text = T("Tool setup failed. See Activity for details.");
             AnnounceStatus(ToolSetupStatus);
-            WriteLog($"Tool setup failed. {ex.Message}");
+            WriteLog(Format("Tool setup failed. {0}", ex.Message));
         }
         finally
         {
@@ -161,6 +170,7 @@ public partial class MainWindow : Window
     private void BindButtons()
     {
         ToolsButton.Click += (_, _) => EditTools();
+        LanguageButton.Click += (_, _) => EditLanguage();
         ClearLogButton.Click += (_, _) =>
         {
             lock (logLock) pendingLog.Clear();
@@ -170,8 +180,13 @@ public partial class MainWindow : Window
         HeaderStopButton.Click += (_, _) => StopJob();
 
         BrowseConvertInput.Click += (_, _) => ChooseConvertFiles();
-        BrowseConvertOutput.Click += (_, _) => ChooseOutput(ConvertOutput,
-            (ConvertPreset.SelectedItem as MediaProfile)?.Extension, allowOverwrite: ConvertOverwrite.IsChecked == true);
+        BrowseConvertOutput.Click += (_, _) =>
+        {
+            string? extension = (ConvertPreset.SelectedItem as MediaProfile)?.Extension;
+            if (ChooseOutput(ConvertOutput, extension, allowOverwrite: ConvertOverwrite.IsChecked == true,
+                initialDirectory: LastConversionDirectory()))
+                RememberConversionDestination(ConvertOutput.Text);
+        };
         foreach (TextBox field in new[] { ConvertOutput, ConvertStart, ConvertDuration, ConvertVideoFilter, ConvertExtra })
         {
             field.TextChanged += (_, _) => UpdateConvertPreview();
@@ -180,8 +195,8 @@ public partial class MainWindow : Window
         ConvertOverwrite.Unchecked += (_, _) => UpdateConvertPreview();
         ConvertRun.Click += async (_, _) =>
         {
-            if (batchMode) await RunJobAsync("Converting files", ConvertBatchAsync);
-            else await RunJobAsync("Converting media", ConvertAsync);
+            if (batchMode) await RunJobAsync(T("Converting files"), ConvertBatchAsync);
+            else await RunJobAsync(T("Converting media"), ConvertAsync);
         };
         ConvertCopy.Click += (_, _) => CopyText(ConvertPreview.Text);
         ConvertToCommand.Click += (_, _) =>
@@ -198,7 +213,7 @@ public partial class MainWindow : Window
         BrowseCommandInputFile.Click += (_, _) => ChooseFile(CommandInputFile, "Select file for standard input");
         BrowseCommandOutputFile.Click += (_, _) => ChooseOutput(CommandOutputFile, null,
             "Save standard output to a new file", allowOverwrite: false);
-        CommandRun.Click += async (_, _) => await RunJobAsync("Running command", RunCommandAsync);
+        CommandRun.Click += async (_, _) => await RunJobAsync(T("Running command"), RunCommandAsync);
         CommandSend.Click += async (_, _) => await SendInputAsync();
         CommandStdin.KeyDown += async (_, e) =>
         {
@@ -219,9 +234,9 @@ public partial class MainWindow : Window
         };
 
         BrowseInspectInput.Click += (_, _) => ChooseFile(InspectInput);
-        InspectRun.Click += async (_, _) => await RunJobAsync("Inspecting media", InspectAsync);
+        InspectRun.Click += async (_, _) => await RunJobAsync(T("Inspecting media"), InspectAsync);
         InspectCopy.Click += (_, _) => CopyText(InspectOutput.Text);
-        ReferenceRun.Click += async (_, _) => await RunJobAsync("Reading FFmpeg reference", ShowReferenceAsync);
+        ReferenceRun.Click += async (_, _) => await RunJobAsync(T("Reading FFmpeg reference"), ShowReferenceAsync);
         ReferenceCopy.Click += (_, _) => CopyText(ReferenceOutput.Text);
         ReferenceToCommand.Click += (_, _) =>
         {
@@ -266,6 +281,7 @@ public partial class MainWindow : Window
             if (index >= 0 && index < pages.Length)
             {
                 ShowPage(pages[index].Page);
+                if (pages[index].Page == ConvertPage) ConvertNav.IsExpanded = true;
                 if (pages[index].Page == AppearancePage) AppearancePage.FocusThemeChoice();
                 else if (pages[index].Page == ConvertPage && batchMode)
                     BatchView.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
@@ -294,6 +310,7 @@ public partial class MainWindow : Window
 
     private void ShowPage(FrameworkElement page)
     {
+        HideFormatCatalog();
         AdvancedToolsNav.IsExpanded = page != ConvertPage && page != DownloadPage;
         foreach (var entry in pages)
         {
@@ -306,6 +323,7 @@ public partial class MainWindow : Window
                 PageDescription.Text = entry.Description;
             }
         }
+        UpdateConvertNavigation(page == ConvertPage);
         ChangeDock(dock => dock.ShowPanel("workspace"));
     }
 
@@ -319,7 +337,8 @@ public partial class MainWindow : Window
             {
                 suggestedOutput = input.Length == 0 || string.IsNullOrEmpty(extension)
                     ? ""
-                    : Path.Combine(Path.GetDirectoryName(input) ?? "", $"{Path.GetFileNameWithoutExtension(input)}-converted.{extension}");
+                    : Path.Combine(LastConversionDirectory() ?? Path.GetDirectoryName(input) ?? "",
+                        $"{Path.GetFileNameWithoutExtension(input)}-converted.{extension}");
                 ConvertOutput.Text = suggestedOutput;
             }
             catch (ArgumentException) { }
@@ -329,12 +348,17 @@ public partial class MainWindow : Window
 
     private void UpdateConvertPreview()
     {
+        ConvertToCommand.IsEnabled = !batchMode && ConvertPreset.SelectedItem is MediaProfile;
         if (batchMode)
         {
-            ConvertPreview.Text = "Each queued file uses its selected format. Commands appear in Activity during the batch.";
+            ConvertPreview.Text = T("Each queued file uses its selected format. Commands appear in Activity during the batch.");
             return;
         }
-        if (ConvertPreset.SelectedItem is not MediaProfile) return;
+        if (ConvertPreset.SelectedItem is not MediaProfile)
+        {
+            ConvertPreview.Clear();
+            return;
+        }
         try
         {
             ConvertPreview.Text = MediaProcess.DisplayCommand("ffmpeg", BuildConversion(requireFiles: false).Arguments);
@@ -349,20 +373,20 @@ public partial class MainWindow : Window
         var output = ConvertOutput.Text.Trim();
         if (requireFiles)
         {
-            input = RequireFile(input, "Choose a readable input file.");
-            if (output.Length == 0) throw new InvalidOperationException("Choose an output file.");
+            input = RequireFile(input, T("Choose a readable input file."));
+            if (output.Length == 0) throw new InvalidOperationException(T("Choose an output file."));
             output = Path.GetFullPath(output);
             if (profile.Extension.Length > 0)
             {
                 if (!Path.HasExtension(output)) output = Path.ChangeExtension(output, profile.Extension);
                 else if (!MatchesExtension(output, profile.Extension))
-                    throw new InvalidOperationException($"Use .{profile.Extension} for this format, or choose Custom format.");
+                    throw new InvalidOperationException(Format("Use .{0} for this format, or choose Custom format.", profile.Extension));
             }
-            if (!Directory.Exists(Path.GetDirectoryName(output))) throw new DirectoryNotFoundException("The output folder does not exist.");
+            if (!Directory.Exists(Path.GetDirectoryName(output))) throw new DirectoryNotFoundException(T("The output folder does not exist."));
             if (string.Equals(input, output, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Choose a different path for the output file.");
+                throw new InvalidOperationException(T("Choose a different path for the output file."));
             if (ConvertOverwrite.IsChecked != true && File.Exists(output))
-                throw new IOException("The output file already exists. Choose a new name or enable overwrite.");
+                throw new IOException(T("The output file already exists. Choose a new name or enable overwrite."));
         }
         else
         {
@@ -374,12 +398,13 @@ public partial class MainWindow : Window
         AddOption(args, "-ss", ConvertStart.Text);
         args.AddRange(["-i", input]);
         AddOption(args, "-t", ConvertDuration.Text);
-        string videoFilter = ConvertKindBox.SelectedItem is DownloadKind.Audio ? "" : ConvertVideoFilter.Text;
+        string videoFilter = conversionCategory is FormatCategory.Audio or FormatCategory.Subtitles or FormatCategory.Other
+            ? "" : ConvertVideoFilter.Text;
         args.AddRange(profile.OutputOptions(videoFilter));
         if (MediaProfiles.IsCustom(profile))
         {
-            if (ConvertKindBox.SelectedItem is DownloadKind.Audio) args.Add("-vn");
-            if (ConvertKindBox.SelectedItem is DownloadKind.Image) args.AddRange(["-an", "-frames:v", "1"]);
+            if (conversionCategory == FormatCategory.Audio) args.Add("-vn");
+            if (conversionCategory == FormatCategory.Image) args.AddRange(["-an", "-frames:v", "1"]);
         }
         args.AddRange(MediaProcess.ParseArguments(ConvertExtra.Text));
         args.Add(output);
@@ -429,7 +454,9 @@ public partial class MainWindow : Window
         }, WriteLog, cancellationToken);
         if (stopping) return;
         EnsureSuccess(result, "FFmpeg");
-        WriteLog($"Saved {output}");
+        RememberConversionDestination(output);
+        if (ConvertOutput.Text == output) suggestedOutput = output;
+        WriteLog(Format("Saved {0}", output));
     }
 
     private async Task<double?> ProbeDurationAsync(string input, CancellationToken cancellationToken)
@@ -508,7 +535,7 @@ public partial class MainWindow : Window
         var workingDirectory = OptionalText(CommandWorkingDirectory);
         if (workingDirectory is not null)
         {
-            if (!Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException("Choose an existing working directory.");
+            if (!Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException(T("Choose an existing working directory."));
             workingDirectory = Path.GetFullPath(workingDirectory);
         }
         var stdin = OptionalText(CommandInputFile);
@@ -519,7 +546,7 @@ public partial class MainWindow : Window
         CommandSend.IsEnabled = input is not null;
         LogCommand(request);
         EnsureSuccess(await MediaProcess.RunAsync(request, WriteLog, WriteLog, cancellationToken), tool);
-        if (stdout is not null) WriteLog($"Saved standard output to {stdout}");
+        if (stdout is not null) WriteLog(Format("Saved standard output to {0}", stdout));
     }
 
     private static string? OptionalText(TextBox field) =>
@@ -533,7 +560,7 @@ public partial class MainWindow : Window
 
     private void InsertInput()
     {
-        var dialog = new OpenFileDialog { Filter = "All files|*.*", Title = "Insert input path" };
+        var dialog = new OpenFileDialog { Filter = $"{T("All files")}|*.*", Title = T("Insert input path") };
         if (dialog.ShowDialog(this) != true) return;
         int start = CommandArguments.SelectionStart;
         string value = MediaProcess.DisplayCommand("-i", [dialog.FileName]);
@@ -554,11 +581,11 @@ public partial class MainWindow : Window
 
     private async Task InspectAsync(CancellationToken cancellationToken)
     {
-        var input = RequireFile(InspectInput.Text.Trim(), "Choose a readable media file.");
+        var input = RequireFile(InspectInput.Text.Trim(), T("Choose a readable media file."));
         var request = new ProcessRequest(RequireTool("ffprobe"),
             ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", "-i", input]);
         InspectOutput.Clear();
-        InspectSummary.Text = "Reading media…";
+        InspectSummary.Text = T("Reading media…");
         LogCommand(request);
         var output = new StringBuilder();
         try
@@ -570,7 +597,7 @@ public partial class MainWindow : Window
             var summary = new List<string> { Path.GetFileName(input) };
             if (root.TryGetProperty("format", out var format))
             {
-                if (format.TryGetProperty("format_long_name", out var name)) summary.Add(name.GetString() ?? "Media");
+                if (format.TryGetProperty("format_long_name", out var name)) summary.Add(name.GetString() ?? T("Media"));
                 if (format.TryGetProperty("duration", out var length) && ReadTime(length.GetString() ?? "") is double seconds
                     && seconds < TimeSpan.MaxValue.TotalSeconds)
                     summary.Add(TimeSpan.FromSeconds(seconds).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture));
@@ -578,13 +605,13 @@ public partial class MainWindow : Window
             if (root.TryGetProperty("streams", out var streams))
             {
                 int count = streams.GetArrayLength();
-                summary.Add(count == 1 ? "1 stream" : $"{count} streams");
+                summary.Add(count == 1 ? T("1 stream") : Format("{0} streams", count));
             }
             InspectSummary.Text = string.Join("  ·  ", summary);
         }
         catch
         {
-            InspectSummary.Text = "Media information unavailable";
+            InspectSummary.Text = T("Media information unavailable");
             throw;
         }
     }
@@ -623,15 +650,15 @@ public partial class MainWindow : Window
         try
         {
             await work(current.Token);
-            SetJobStatus(stopping ? "Stopped" : jobCompletion ?? "Completed");
+            SetJobStatus(stopping ? T("Stopped") : jobCompletion ?? T("Completed"));
             JobProgress.Value = stopping ? 0 : 100;
-            if (stopping) WriteLog("Job stopped.");
+            if (stopping) WriteLog(T("Job stopped."));
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested)
         {
-            SetJobStatus("Stopped");
+            SetJobStatus(T("Stopped"));
             JobProgress.Value = 0;
-            WriteLog("Job stopped.");
+            WriteLog(T("Job stopped."));
         }
         catch (Exception ex)
         {
@@ -669,13 +696,14 @@ public partial class MainWindow : Window
 #endif
         UpdateConvertAction();
         UpdateDownloadAction();
+        UpdateFormatCatalogActions();
     }
 
     private async void StopJob()
     {
         if (job is not { } current || stopping) return;
         stopping = true;
-        SetJobStatus("Stopping…");
+        SetJobStatus(T("Stopping…"));
         StopButton.IsEnabled = false;
         UpdateHeaderJobControls();
         CommandSend.IsEnabled = false;
@@ -740,12 +768,13 @@ public partial class MainWindow : Window
     private void ReportError(string message)
     {
         SetJobStatus(message);
-        WriteLog($"Error: {message}");
+        WriteLog(Format("Error: {0}", message));
         FlushLog();
     }
 
-    private void SetJobStatus(string text)
+    private void SetJobStatus(string text, bool showInHeader = true)
     {
+        showJobStatusInHeader = showInHeader && text.Length > 0;
         JobStatus.Text = text;
         HeaderJobStatus.Text = text;
         UpdateHeaderJobControls();
@@ -763,7 +792,7 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(text)) return;
         try { Clipboard.SetText(text); }
-        catch (ExternalException) { ReportError("Could not open the clipboard. Try copying again."); }
+        catch (ExternalException) { ReportError(T("Could not open the clipboard. Try copying again.")); }
     }
 
     private static string RequireFile(string path, string message) =>
@@ -773,39 +802,66 @@ public partial class MainWindow : Window
         tool == "ffprobe" ? settings.FFprobe : settings.FFmpeg);
 
     private string RequireTool(string tool) => FindTool(tool)
-        ?? throw new FileNotFoundException($"{tool} was not found. Set its location under Tools.");
+        ?? throw new FileNotFoundException(Format("{0} was not found. Set its location under Tools.", tool));
 
     private static void EnsureSuccess(ProcessResult result, string tool)
     {
-        if (result.ExitCode != 0) throw new InvalidOperationException($"{tool} exited with code {result.ExitCode}. See Activity for details.");
+        if (result.ExitCode != 0) throw new InvalidOperationException(Format("{0} exited with code {1}. See Activity for details.", tool, result.ExitCode));
     }
 
     private void ChooseFile(TextBox target, string title = "Choose media")
     {
-        var dialog = new OpenFileDialog { Filter = "All files|*.*", Title = title };
+        var dialog = new OpenFileDialog { Filter = $"{T("All files")}|*.*", Title = T(title) };
         if (File.Exists(target.Text)) dialog.FileName = target.Text;
         if (dialog.ShowDialog(this) == true) target.Text = dialog.FileName;
     }
 
-    private void ChooseOutput(TextBox target, string? extension, string title = "Choose output file", bool allowOverwrite = true)
+    private bool ChooseOutput(TextBox target, string? extension, string title = "Choose output file", bool allowOverwrite = true,
+        string? initialDirectory = null)
     {
-        var dialog = new SaveFileDialog { Filter = "All files|*.*", Title = title, OverwritePrompt = allowOverwrite };
+        var dialog = new SaveFileDialog
+        {
+            Filter = $"{T("All files")}|*.*", Title = T(title), OverwritePrompt = allowOverwrite,
+            InitialDirectory = initialDirectory ?? "",
+        };
         if (!allowOverwrite)
         {
             dialog.FileOk += (_, e) =>
             {
                 if (!File.Exists(dialog.FileName)) return;
                 e.Cancel = true;
-                MessageBox.Show(this, "That file already exists. Choose a new name.", title, MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, T("That file already exists. Choose a new name."), dialog.Title, MessageBoxButton.OK, MessageBoxImage.Information);
             };
         }
         if (!string.IsNullOrWhiteSpace(extension))
         {
-            dialog.Filter = $"{extension.ToUpperInvariant()} file|*.{extension}|All files|*.*";
+            dialog.Filter = $"{Format("{0} file", extension.ToUpperInvariant())}|*.{extension}|{T("All files")}|*.*";
             dialog.DefaultExt = "." + extension;
         }
         if (!string.IsNullOrWhiteSpace(target.Text)) dialog.FileName = target.Text;
-        if (dialog.ShowDialog(this) == true) target.Text = dialog.FileName;
+        if (dialog.ShowDialog(this) != true) return false;
+        target.Text = dialog.FileName;
+        return true;
+    }
+
+    private string? LastConversionDirectory() => Directory.Exists(settings.LastConvertOutputDirectory)
+        ? settings.LastConvertOutputDirectory : null;
+
+    private void RememberConversionDestination(string output)
+    {
+        string? directory = Path.GetDirectoryName(output);
+        if (!Directory.Exists(directory) || string.Equals(directory, settings.LastConvertOutputDirectory, StringComparison.OrdinalIgnoreCase)) return;
+
+        var updated = settings with { LastConvertOutputDirectory = directory };
+        try
+        {
+            SaveSettings(updated);
+            settings = updated;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WriteLog(Format("Error: {0}", ex.Message));
+        }
     }
 
     private void ChooseFolder(TextBox target)
@@ -815,7 +871,7 @@ public partial class MainWindow : Window
 
     private string? PickFolder(string? currentFolder, Window? owner)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose folder" };
+        var dialog = new OpenFolderDialog { Title = T("Choose folder") };
         if (Directory.Exists(currentFolder)) dialog.InitialDirectory = currentFolder;
         return dialog.ShowDialog(owner ?? this) == true ? dialog.FolderName : null;
     }
@@ -828,24 +884,44 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            WriteLog($"Could not read tool settings ({ex.Message}).");
+            WriteLog(Format("Could not read tool settings ({0}).", ex.Message));
         }
-        UpdateToolStatus();
+    }
+
+    private void SaveSettings(ToolSettings updated)
+    {
+        Directory.CreateDirectory(SettingsDirectory);
+        string temporaryPath = Path.Combine(SettingsDirectory, $".settings-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(file, updated);
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(temporaryPath, settingsPath, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporaryPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     private void UpdateToolStatus()
     {
-        bool ffmpeg = FindTool("ffmpeg") is not null;
-        bool ffprobe = FindTool("ffprobe") is not null;
-        ToolStatus.Text = ffmpeg && ffprobe ? "FFmpeg ready" : ffmpeg ? "FFprobe unavailable" : "FFmpeg unavailable";
-        ToolStatus.ToolTip = $"FFmpeg: {FindTool("ffmpeg") ?? "Unavailable"}\nFFprobe: {FindTool("ffprobe") ?? "Unavailable"}";
+        var ffmpeg = FindTool("ffmpeg");
+        var ffprobe = FindTool("ffprobe");
+        ToolStatus.Text = ffmpeg is null ? T("FFmpeg unavailable") : ffprobe is null ? T("FFprobe unavailable") : T("FFmpeg ready");
+        ToolStatus.ToolTip = $"FFmpeg: {ffmpeg ?? T("Unavailable")}\nFFprobe: {ffprobe ?? T("Unavailable")}";
     }
 
-    private void EditTools()
+    private Window CreateSettingsDialog(string title, double width)
     {
         var dialog = new Window
         {
-            Title = "Tool locations", Owner = this, Width = 570, SizeToContent = SizeToContent.Height,
+            Title = title, Owner = this, Width = width, SizeToContent = SizeToContent.Height, Language = Language,
             ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         dialog.Resources.MergedDictionaries.Add(Resources);
@@ -854,22 +930,83 @@ public partial class MainWindow : Window
         dialog.SetResourceReference(FontFamilyProperty, "InterfaceFont");
         dialog.SetResourceReference(FontSizeProperty, "BodySize");
         dialog.SourceInitialized += (_, _) => SetTitleBarTheme(dialog);
+        return dialog;
+    }
+
+    private void EditLanguage()
+    {
+        string title = T("Language");
+        var dialog = CreateSettingsDialog(title, 420);
         var panel = new StackPanel { Margin = new Thickness(24) };
-        panel.Children.Add(new TextBlock { Text = "Leave these fields empty to use the bundled or automatically detected executables.", TextWrapping = TextWrapping.Wrap });
+        var choice = new ComboBox
+        {
+            ItemsSource = AppLanguage.Languages,
+            DisplayMemberPath = nameof(LanguageOption.DisplayName),
+            SelectedValuePath = nameof(LanguageOption.Code),
+            SelectedValue = settings.Language,
+        };
+        if (choice.SelectedIndex < 0) choice.SelectedValue = AppLanguage.Code;
+        AutomationProperties.SetName(choice, title);
+        panel.Children.Add(choice);
+
+        var hint = new TextBlock
+        {
+            Text = T("Restart the app to apply the selected language."),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 10, 0, 0),
+        };
+        hint.SetResourceReference(StyleProperty, "Caption");
+        panel.Children.Add(hint);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
+        var cancel = new Button { Content = T("Cancel"), IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
+        var save = new Button { Content = T("Save"), IsDefault = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
+        actions.Children.Add(cancel);
+        actions.Children.Add(save);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        dialog.Loaded += (_, _) => choice.Focus();
+        save.Click += (_, _) =>
+        {
+            if (choice.SelectedValue is not string code) return;
+            try
+            {
+                if (code != settings.Language)
+                {
+                    var updated = settings with { Language = code };
+                    SaveSettings(updated);
+                    settings = updated;
+                }
+                dialog.DialogResult = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(dialog, Format("Could not save language settings. {0}", ex.Message), title,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        dialog.ShowDialog();
+    }
+
+    private void EditTools()
+    {
+        var dialog = CreateSettingsDialog(T("Tool locations"), 570);
+        var panel = new StackPanel { Margin = new Thickness(24) };
+        panel.Children.Add(new TextBlock { Text = T("Leave these fields empty to use the bundled or automatically detected executables."), TextWrapping = TextWrapping.Wrap });
 
         TextBox AddTool(string tool, string current)
         {
             panel.Children.Add(new TextBlock { Text = tool, Margin = new Thickness(0, 16, 0, 6) });
             var row = new DockPanel();
-            var browse = new Button { Content = "Browse…", Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(8, 0, 0, 0) };
+            var browse = new Button { Content = T("Browse…"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(8, 0, 0, 0) };
             DockPanel.SetDock(browse, Dock.Right);
             row.Children.Add(browse);
             var field = new TextBox { Text = current, Padding = new Thickness(7), VerticalContentAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(field, $"{tool} executable path");
+            AutomationProperties.SetName(field, Format("{0} executable path", tool));
             row.Children.Add(field);
             browse.Click += (_, _) =>
             {
-                var picker = new OpenFileDialog { Title = $"Choose {tool}", Filter = "Windows executable|*.exe" };
+                var picker = new OpenFileDialog { Title = Format("Choose {0}", tool), Filter = $"{T("Windows executable")}|*.exe" };
                 if (picker.ShowDialog(dialog) == true) field.Text = picker.FileName;
             };
             panel.Children.Add(row);
@@ -879,10 +1016,10 @@ public partial class MainWindow : Window
         var ffmpeg = AddTool("FFmpeg", settings.FFmpeg);
         var ffprobe = AddTool("FFprobe", settings.FFprobe);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
-        var notices = new Button { Content = "Third-party notices", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) };
+        var notices = new Button { Content = T("Third-party notices"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0) };
         notices.Click += (_, _) => OpenNotices();
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
-        var save = new Button { Content = "Save", IsDefault = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
+        var cancel = new Button { Content = T("Cancel"), IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
+        var save = new Button { Content = T("Save"), IsDefault = true, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0) };
         actions.Children.Add(notices);
         actions.Children.Add(cancel);
         actions.Children.Add(save);
@@ -890,22 +1027,19 @@ public partial class MainWindow : Window
         dialog.Content = panel;
         save.Click += (_, _) =>
         {
-            var updated = new ToolSettings(ffmpeg.Text.Trim(), ffprobe.Text.Trim());
+            var updated = settings with { FFmpeg = ffmpeg.Text.Trim(), FFprobe = ffprobe.Text.Trim() };
             foreach (var (tool, path) in new[] { ("ffmpeg", updated.FFmpeg), ("ffprobe", updated.FFprobe) })
             {
                 if (path.Length != 0 && MediaProcess.FindExecutable(tool, path) is null)
                 {
-                    MessageBox.Show(dialog, $"The {tool} executable could not be found at that location.", "Tool location", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(dialog, Format("The {0} executable could not be found at that location.", tool),
+                        T("Tool location"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
             }
             settings = updated;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-                File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ReportError(ex.Message); }
+            try { SaveSettings(updated); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ReportError(Format("Could not save tool settings. {0}", ex.Message)); }
             UpdateToolStatus();
             _ = ReadAvailableFormatsAsync();
             dialog.DialogResult = true;
@@ -923,10 +1057,11 @@ public partial class MainWindow : Window
         catch (Win32Exception ex) { ReportError(ex.Message); }
     }
 
-    private sealed record ToolSettings(string FFmpeg = "", string FFprobe = "");
+    private sealed record ToolSettings(string FFmpeg = "", string FFprobe = "", string Language = "en",
+        string? LastConvertOutputDirectory = null);
 
     private sealed record ReferenceItem(string Name, string[] Arguments)
     {
-        public override string ToString() => Name;
+        public override string ToString() => T(Name);
     }
 }

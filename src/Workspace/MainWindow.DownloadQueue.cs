@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Automation;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -64,14 +65,19 @@ public partial class MainWindow
 
         if (links.Count == 0)
         {
-            ReportError("Paste at least one valid HTTP or HTTPS link.");
+            ReportError(T("Paste at least one valid HTTP or HTTPS link."));
             return;
         }
 
         int added = DownloadQueueView.AddLinks(links);
         SetDownloadQueueMode(true);
-        string status = added == 0 ? "Those links are already in the queue" : $"Added {added} {(added == 1 ? "link" : "links")}";
-        if (invalid > 0) status += $" · skipped {invalid} invalid {(invalid == 1 ? "entry" : "entries")}";
+        string status = added switch
+        {
+            0 => T("Those links are already in the queue"),
+            1 => T("Added 1 link"),
+            _ => Format("Added {0} links", added),
+        };
+        if (invalid > 0) status += " · " + (invalid == 1 ? T("Skipped 1 invalid entry") : Format("Skipped {0} invalid entries", invalid));
         SetJobStatus(status);
         if (invalid > 0) WriteLog(status);
         else DownloadQueueView.ClearLinkInput();
@@ -101,16 +107,16 @@ public partial class MainWindow
         bool multiple = !downloadQueueMode && SplitLinkEntries(DownloadUrl.Text).Length > 1;
         int count = downloadQueueMode ? DownloadQueueView.PendingItems().Count : 0;
         DownloadQueueButton.Content = string.IsNullOrWhiteSpace(DownloadUrl.Text)
-            ? DownloadQueueView.HasItems ? $"Open queue ({DownloadQueueView.Count})" : "Open link queue"
-            : "Add to queue";
+            ? DownloadQueueView.HasItems ? Format("Open queue ({0})", DownloadQueueView.Count) : T("Open link queue")
+            : T("Add to queue");
         DownloadQueueButton.IsEnabled = job is null;
         DownloadRun.IsEnabled = (multiple ? job is null : CanRunToolJob) && (!downloadQueueMode || count > 0);
         DownloadRun.Content = downloadQueueMode ? count switch
         {
-            0 => "Download all",
-            1 => "Download 1 link",
-            _ => $"Download {count} links",
-        } : multiple ? "Review links" : "Download media";
+            0 => T("Download all"),
+            1 => T("Download 1 link"),
+            _ => Format("Download {0} links", count),
+        } : T(multiple ? "Review links" : "Download media");
         AutomationProperties.SetName(DownloadRun, (string)DownloadRun.Content);
     }
 
@@ -118,19 +124,19 @@ public partial class MainWindow
     {
         if (downloadQueueMode)
         {
-            await RunJobAsync("Downloading links", DownloadBatchAsync);
+            await RunJobAsync(T("Downloading links"), DownloadBatchAsync);
             return;
         }
 
         string[] entries = SplitLinkEntries(DownloadUrl.Text);
         if (entries.Length > 1) QueueDownloadLinks(entries);
-        else await RunJobAsync("Downloading media", DownloadAsync);
+        else await RunJobAsync(T("Downloading media"), DownloadAsync);
     }
 
     private async Task DownloadAsync(CancellationToken cancellationToken)
     {
         if (!TryDownloadLink(DownloadUrl.Text, out var link))
-            throw new InvalidOperationException("Paste a valid HTTP or HTTPS media link.");
+            throw new InvalidOperationException(T("Paste a valid HTTP or HTTPS media link."));
 
         var request = new DownloadRequest(link, (DownloadKind)DownloadKindBox.SelectedItem, (MediaProfile)DownloadPreset.SelectedItem,
             DownloadCustomExtension.Text, DownloadCustomOptions.Text);
@@ -138,7 +144,7 @@ public partial class MainWindow
         {
             void Update()
             {
-                SetJobStatus($"Saved file {done} of {total}");
+                SetJobStatus(Format("Saved file {0} of {1}", done, total));
                 JobProgress.IsIndeterminate = false;
                 JobProgress.Value = 100d * done / total;
             }
@@ -159,7 +165,7 @@ public partial class MainWindow
         {
             rows[change.Index].ApplyResult(change);
             if (change.State == BatchState.Running)
-                SetJobStatus($"Downloading link {change.Index + 1} of {rows.Count}");
+                SetJobStatus(Format("Downloading link {0} of {1}", change.Index + 1, rows.Count));
             else if (change.State is BatchState.Complete or BatchState.Failed)
                 JobProgress.Value = 100d * (change.Index + 1) / rows.Count;
         }
@@ -170,9 +176,8 @@ public partial class MainWindow
             else Dispatcher.Invoke(() => Update(change));
         }, WriteLog, cancellationToken);
 
-        string unit = result.Succeeded == 1 ? "link" : "links";
         jobCompletion = result.Failed == 0
-            ? $"Downloaded {result.Succeeded} {unit}"
-            : $"Downloaded {result.Succeeded} of {rows.Count} · {result.Failed} failed";
+            ? result.Succeeded == 1 ? T("Downloaded 1 link") : Format("Downloaded {0} links", result.Succeeded)
+            : Format("Downloaded {0} of {1} · {2} failed", result.Succeeded, rows.Count, result.Failed);
     }
 }

@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -29,7 +30,7 @@ public partial class MainWindow
     {
         studioPalette = AppearanceSettings.PaletteLabels.Keys.ToDictionary(key => key, key => ((SolidColorBrush)Resources[key]).Color);
         try { appearance = AppearanceSettings.Load(appearancePath); }
-        catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog($"Could not load appearance settings. {ex.Message}"); }
+        catch (Exception ex) when (AppearanceFileError(ex)) { WriteLog(Format("Could not load appearance settings. {0}", ex.Message)); }
 
         AppearancePage.SettingsChanged += UpdateAppearance;
         AppearancePage.ImportRequested += ImportAppearance;
@@ -191,11 +192,13 @@ public partial class MainWindow
         NavigationScroll.VerticalScrollBarVisibility = top ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         NavigationButtons.Orientation = top ? Orientation.Horizontal : Orientation.Vertical;
         AdvancedNavigationButtons.Orientation = top ? Orientation.Horizontal : Orientation.Vertical;
+        if (top && ConvertNavigationButtons.Orientation != Orientation.Horizontal) ConvertNav.IsExpanded = false;
+        ConvertNavigationButtons.Orientation = top ? Orientation.Horizontal : Orientation.Vertical;
 
         foreach (var entry in pages)
         {
             entry.Button.Margin = top ? new Thickness(0, 0, 5, 0) : new Thickness(0, 0, 0, 5);
-            if (entry.Button.Content is StackPanel content && content.Children[0] is Viewbox icon && content.Children[1] is TextBlock label)
+            if (entry.Button is Button { Content: StackPanel content } && content.Children[0] is Viewbox icon && content.Children[1] is TextBlock label)
             {
                 icon.Visibility = VisibleWhen(appearance.ShowNavigationIcons);
                 label.MaxWidth = top ? double.PositiveInfinity
@@ -222,7 +225,8 @@ public partial class MainWindow
     {
         string previewPosition = appearance.PreviewPosition;
         if (previewPosition != "Hidden") lastPreviewPosition = previewPosition;
-        ConvertShowCommand.Content = panelDock is not null || previewPosition == "Hidden" ? "Show command preview" : "Hide command preview";
+        ConvertShowCommand.Content = panelDock is not null || previewPosition == "Hidden"
+            ? T("Show command preview") : T("Hide command preview");
         if (panelDock is not null)
         {
             ConvertFirstColumn.Width = new GridLength(1, GridUnitType.Star);
@@ -324,7 +328,7 @@ public partial class MainWindow
     {
         HeaderStopButton.Visibility = VisibleWhen(job is not null && (appearance.ActivityPosition == "Hidden" || panelDock is not null));
         HeaderStopButton.IsEnabled = StopButton.IsEnabled;
-        HeaderJobStatus.Visibility = VisibleWhen(!appearance.ShowStatusBar && HeaderJobStatus.Text is not ("" or "Ready"));
+        HeaderJobStatus.Visibility = VisibleWhen(!appearance.ShowStatusBar && showJobStatusInHeader);
     }
 
     private static Visibility VisibleWhen(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
@@ -338,41 +342,41 @@ public partial class MainWindow
             appearance.Save(appearancePath);
             pendingAppearanceSave = false;
         }
-        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not save appearance settings. {ex.Message}"); }
+        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback(Format("Could not save appearance settings. {0}", ex.Message)); }
     }
 
     private void ImportAppearance()
     {
-        var dialog = new OpenFileDialog { Title = "Import appearance profile", Filter = "Appearance profile (*.json)|*.json" };
+        var dialog = new OpenFileDialog { Title = T("Import appearance profile"), Filter = $"{T("Appearance profile")} (*.json)|*.json" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
             UpdateAppearance(AppearanceSettings.Load(dialog.FileName, allowMissing: false));
-            AppearancePage.SetFeedback($"Imported {Path.GetFileName(dialog.FileName)}.");
+            AppearancePage.SetFeedback(Format("Imported {0}.", Path.GetFileName(dialog.FileName)));
             SaveAppearance();
         }
-        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not import the profile. {ex.Message}"); }
+        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback(Format("Could not import the profile. {0}", ex.Message)); }
     }
 
     private void ExportAppearance()
     {
-        var dialog = new SaveFileDialog { Title = "Export appearance profile", Filter = "Appearance profile (*.json)|*.json",
+        var dialog = new SaveFileDialog { Title = T("Export appearance profile"), Filter = $"{T("Appearance profile")} (*.json)|*.json",
             FileName = "blatant ffmpeg wrapper appearance.json" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
             appearance.Save(dialog.FileName);
-            AppearancePage.SetFeedback($"Exported {Path.GetFileName(dialog.FileName)}.");
+            AppearancePage.SetFeedback(Format("Exported {0}.", Path.GetFileName(dialog.FileName)));
         }
-        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback($"Could not export the profile. {ex.Message}"); }
+        catch (Exception ex) when (AppearanceFileError(ex)) { AppearancePage.SetFeedback(Format("Could not export the profile. {0}", ex.Message)); }
     }
 
     private void ResetAppearance()
     {
-        if (MessageBox.Show(this, "Restore the original colors, typography, and layout?", "Reset appearance",
+        if (MessageBox.Show(this, T("Restore the original colors, typography, and layout?"), T("Reset appearance"),
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         UpdateAppearance(new AppearanceSettings());
-        AppearancePage.SetFeedback("Default appearance restored.");
+        AppearancePage.SetFeedback(T("Default appearance restored."));
         SaveAppearance();
     }
 
@@ -383,10 +387,14 @@ public partial class MainWindow
         {
             if (File.Exists(workspacePath)) state = JsonSerializer.Deserialize<WorkspaceState>(File.ReadAllText(workspacePath));
         }
-        catch (Exception ex) when (AppearanceFileError(ex) || ex is JsonException) { WriteLog($"Could not restore the workspace. {ex.Message}"); }
+        catch (Exception ex) when (AppearanceFileError(ex) || ex is JsonException) { WriteLog(Format("Could not restore the workspace. {0}", ex.Message)); }
 
         string? target = appearance.StartupWorkspace == "Last used" ? state?.Page : appearance.StartupWorkspace;
-        ShowPage(pages.FirstOrDefault(entry => entry.Button.Name == target + "Nav").Page ?? ConvertPage);
+        if (appearance.StartupWorkspace == "Last used" && target == "Convert"
+            && state?.ConvertCategory is { } category && Enum.IsDefined(category))
+            ShowConvertCategory(category);
+        else
+            ShowPage(pages.FirstOrDefault(entry => entry.Button.Name == target + "Nav").Page ?? ConvertPage);
 
         if (!appearance.RememberWindow || state is not { Width: >= 820, Height: >= 620 } previous) return;
         var desktops = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
@@ -408,8 +416,8 @@ public partial class MainWindow
         string name = current.Button is { } button ? button.Name[..^3] : "Convert";
         var bounds = RestoreBounds;
         var state = appearance.RememberWindow && !bounds.IsEmpty
-            ? new WorkspaceState(name, bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized)
-            : new WorkspaceState(name, 0, 0, 0, 0, false);
+            ? new WorkspaceState(name, bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized, conversionCategory)
+            : new WorkspaceState(name, 0, 0, 0, 0, false, conversionCategory);
         try
         {
             Directory.CreateDirectory(SettingsDirectory);
@@ -420,5 +428,6 @@ public partial class MainWindow
 
     private static bool AppearanceFileError(Exception ex) => ex is IOException or UnauthorizedAccessException or InvalidDataException;
 
-    private sealed record WorkspaceState(string Page, double Left, double Top, double Width, double Height, bool Maximized);
+    private sealed record WorkspaceState(string Page, double Left, double Top, double Width, double Height, bool Maximized,
+        FormatCategory? ConvertCategory = null);
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -167,7 +168,7 @@ internal static class MediaProcess
                 }
             }
 
-            if (quoted) throw new FormatException("An argument has an unclosed double quote.");
+            if (quoted) throw new FormatException(T("An argument has an unclosed double quote."));
             arguments.Add(argument.ToString());
         }
 

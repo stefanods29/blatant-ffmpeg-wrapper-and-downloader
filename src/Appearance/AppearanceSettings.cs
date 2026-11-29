@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
+using static FFmpegStudio.Localization.AppLanguage;
 
 namespace FFmpegStudio;
 
@@ -142,7 +143,7 @@ internal sealed record AppearanceSettings
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var profile = JsonSerializer.Deserialize<AppearanceSettings>(file, ProfileJson)
-                ?? throw new InvalidDataException("The appearance profile is empty.");
+                ?? throw new InvalidDataException(T("The appearance profile is empty."));
             profile.CheckVersion();
             return profile.Normalize();
         }
@@ -150,7 +151,7 @@ internal sealed record AppearanceSettings
         catch (DirectoryNotFoundException) when (allowMissing) { return new AppearanceSettings(); }
         catch (JsonException exception)
         {
-            throw new InvalidDataException("The file does not contain a valid appearance profile.", exception);
+            throw new InvalidDataException(T("The file does not contain a valid appearance profile."), exception);
         }
     }
 
@@ -159,7 +160,7 @@ internal sealed record AppearanceSettings
         CheckVersion();
         var fullPath = Path.GetFullPath(path);
         var folder = Path.GetDirectoryName(fullPath)
-            ?? throw new ArgumentException("Choose a file for the appearance profile.", nameof(path));
+            ?? throw new ArgumentException(T("Choose a file for the appearance profile."), nameof(path));
         Directory.CreateDirectory(folder);
         var temporaryPath = Path.Combine(folder, $".appearance-{Guid.NewGuid():N}.tmp");
         try
@@ -183,7 +184,7 @@ internal sealed record AppearanceSettings
     private void CheckVersion()
     {
         if (Version != CurrentVersion)
-            throw new InvalidDataException($"Appearance profile version {Version} is unsupported. This app reads version {CurrentVersion}.");
+            throw new InvalidDataException(Format("Appearance profile version {0} is unsupported. This app reads version {1}.", Version, CurrentVersion));
     }
 
     internal static IReadOnlyDictionary<string, Color> GetPalette(string theme, IReadOnlyDictionary<string, Color> studioPalette)

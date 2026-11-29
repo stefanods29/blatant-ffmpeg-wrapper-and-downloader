@@ -8,10 +8,12 @@ Download and run the EXE on Windows x64. First launch needs internet access to f
 
 ## What it does
 
-- **Convert** video, audio, and images. Drop in multiple files and choose formats individually or for the whole queue.
+- Under **Convert**, choose Video, Audio, Images, Subtitles, or Data and other. Add a file, pick an output format, and save. The app remembers your last save folder. Drop in multiple files to open the batch queue.
 - **Download** from one or more links. Choose an output format per link or apply one to the queue.
-- **Tools** runs FFmpeg and FFprobe commands, inspects media, and shows available codecs and filters.
+- **Tools** runs FFmpeg and FFprobe commands, inspects media, and lists the formats, codecs, and filters in the active FFmpeg build.
 - **Layouts** saves docked panel arrangements. **Appearance** changes colors, fonts, and spacing.
+
+Change the interface language under **Tools → Language**, then reopen the app.
 
 ## Build
 
