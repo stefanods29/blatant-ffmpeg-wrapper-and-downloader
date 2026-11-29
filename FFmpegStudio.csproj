@@ -8,6 +8,7 @@
     <AssemblyName>blatant ffmpeg wrapper</AssemblyName>
     <AssemblyTitle>blatant ffmpeg wrapper</AssemblyTitle>
     <Product>blatant ffmpeg wrapper</Product>
+    <Version>1.1.0</Version>
     <ApplicationIcon>assets\Studio.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
